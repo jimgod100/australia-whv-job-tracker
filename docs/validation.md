@@ -17,6 +17,7 @@ Verified locally on 23 September 2026. This report distinguishes executed checks
 | Runtime dependency audit | **0 reported vulnerabilities** from `npm audit --omit=dev`; Python `pip check` passed |
 | Prettier format check | **Passed** |
 | Next.js production build | **Passed**, all requested routes built |
+| Independent clean Git clone | **Passed**: `npm ci`, generated route types, lint, format check, 7 frontend tests and production build; 13 backend tests also passed with the verified Python environment |
 | Production standalone Node server | **Started successfully**, served UI and API proxy |
 | Chromium browser workflows against production frontend + FastAPI/SQLite | **4 passed** |
 | Desktop 1440px and mobile 390px screenshot inspection | **Completed**; mobile document had no horizontal overflow |
@@ -42,6 +43,8 @@ The four browser tests use the actual API and cover:
 4. Rejecting a confirmed-eligible assessment without evidence and denying cross-origin mutation.
 
 The duplicate browser test chooses the exact compared record, including when archived older advertisements are also flagged. This avoids assuming that the first fuzzy candidate is the intended match.
+
+The clean-clone pass caught a generated-file formatting issue. `next-env.d.ts` is now ignored by Git/Prettier, and `npm run typecheck` generates Next.js route types before running TypeScript. Source delivery excludes dependencies, runtime databases, build output, test traces and local environment files.
 
 ## Not executed / remaining prerequisites
 
