@@ -75,7 +75,7 @@ npm ci
 npm run dev
 ```
 
-Without `DATABASE_URL`, the API uses a local ignored SQLite file for convenience. PostgreSQL is required for deployment. Use `postgresql+psycopg://user:password@host:5432/database` and percent-encode special characters in connection-string credentials. Keep the Compose example password local only.
+Without `DATABASE_URL`, the API uses a local ignored SQLite file for convenience. PostgreSQL is required for deployment. Use `postgresql+psycopg://user:password@host:5432/database` and percent-encode special characters in manually supplied connection-string credentials. For the local Compose `POSTGRES_PASSWORD` variable, use URL-safe letters, digits, hyphens or underscores because Compose interpolates it into the URI. Keep the example password local only; Terraform encodes the separate Azure password automatically.
 
 ## Database
 
