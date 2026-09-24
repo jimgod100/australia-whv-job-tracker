@@ -72,6 +72,7 @@ export type Application = {
   }[];
 };
 export type Job = {
+  attention?: string[];
   id: string;
   title: string;
   company: string;

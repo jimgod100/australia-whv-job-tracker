@@ -1,9 +1,10 @@
+from datetime import date, timedelta
 from typing import Any
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Application, Job, SourceEvidence
+from app.models import Application, ApplicationEvent, Job, SourceEvidence
 from app.schemas import JobFilters
 
 
@@ -38,6 +39,39 @@ def list_jobs(db: Session, filters: JobFilters) -> tuple[list[Job], int]:
         )
     if filters.status:
         query = query.where(Application.status == filters.status)
+    if filters.attention == "Previously reviewed":
+        event_count = (
+            select(func.count(ApplicationEvent.id))
+            .where(ApplicationEvent.application_id == Application.id)
+            .correlate(Application)
+            .scalar_subquery()
+        )
+        query = query.where(or_(Application.status != "Not reviewed", event_count > 1))
+    elif filters.attention == "Previously applied":
+        query = query.where(
+            or_(
+                Application.applied_at.is_not(None),
+                Application.history.any(ApplicationEvent.status == "Applied"),
+            )
+        )
+    elif filters.attention == "Previously rejected":
+        query = query.where(
+            or_(
+                Application.rejection_date.is_not(None),
+                Application.history.any(ApplicationEvent.status == "Rejected"),
+            )
+        )
+    elif filters.attention == "Follow-up this week":
+        query = query.where(
+            Application.follow_up_date <= date.today() + timedelta(days=7),
+            Application.status.not_in(["Rejected", "Withdrawn", "Accepted", "Expired"]),
+        )
+    elif filters.attention == "Possibly expired":
+        query = query.where(
+            or_(
+                Job.closing_date < date.today(), Job.date_posted < date.today() - timedelta(days=90)
+            )
+        )
     if filters.submitted:
         query = query.where(Application.applied_at.is_not(None))
     if filters.offers:

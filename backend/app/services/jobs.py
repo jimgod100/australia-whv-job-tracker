@@ -29,12 +29,17 @@ def company_for(db: Session, name: str) -> Company:
     return company
 
 
-def add_source(db: Session, job: Job) -> None:
-    source = db.scalar(select(JobSource).where(JobSource.name == job.source))
+def source_for(db: Session, name: str) -> JobSource:
+    source = db.scalar(select(JobSource).where(JobSource.name == name))
     if not source:
-        source = JobSource(name=job.source)
+        source = JobSource(name=name)
         db.add(source)
         db.flush()
+    return source
+
+
+def add_source(db: Session, job: Job) -> None:
+    source = source_for(db, job.source)
     db.add(
         SourceEvidence(
             job_id=job.id,
@@ -48,7 +53,7 @@ def add_source(db: Session, job: Job) -> None:
     )
 
 
-def create_job(db: Session, data: JobInput) -> Job:
+def create_job(db: Session, data: JobInput, *, commit: bool = True) -> Job:
     company = company_for(db, data.company)
     job = Job(
         **data.model_dump(), company_id=company.id, normalized_title=normalize_title(data.title)
@@ -65,7 +70,8 @@ def create_job(db: Session, data: JobInput) -> Job:
     db.flush()
     db.refresh(job)
     detect_duplicates(db, job)
-    db.commit()
+    if commit:
+        db.commit()
     db.refresh(job)
     return job
 

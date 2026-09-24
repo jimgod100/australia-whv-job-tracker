@@ -7,7 +7,8 @@ flowchart LR
   API --> Services[Job / application / duplicate services]
   Services --> ORM[SQLAlchemy repositories]
   ORM --> DB[(PostgreSQL)]
-  Manual[Manual / copied advertisement] --> API
+  Manual[URL / text / CSV / JSON] --> Review[Persistent import review queue]
+  Review --> API
   Future[Future feed / email adapters] -. reviewed events .-> Services
 ```
 
@@ -53,3 +54,29 @@ The optional WebMCP `list_saved_jobs` tool is read-only and uses the same API as
 Search is a case-insensitive, escaped title/company/location substring. Filters include state, region, postcode, category, source (including retained sources), tri-state WHV, specified work, March fit, priority, application status, posted/discovered date ranges and archive state. `submitted=true` includes all jobs with an applied date; `offers=true` includes Offer and Accepted, matching dashboard links. Sort values are `newest`, `oldest`, `priority`, `suitability` and `applied`. Pages start at 1 and allow 1–100 records.
 
 Known client errors return 404, 409 or a sanitized 422 field/message list. Unexpected errors return a generic 500 response and are logged on the server. URLs must be HTTP(S), without embedded credentials. The API does not retrieve these URLs.
+
+
+## Staged ingestion
+
+The additive migration `1a09a2fe3a73` follows `c575b5caae34`; the original schema is unchanged. `import_batches` stores exact submitted content and format. `import_items` stores per-advertisement originals, extracted JSON, warnings, status, revision and resulting job foreign key. A unique batch/position constraint preserves ordering; batch, status and resulting-job indexes support queue access.
+
+`import_parser.py` performs offline, deterministic extraction. `import_review.py` validates partial drafts and checks existing jobs (including archived records) and pending batch peers. `import_api.py` handles staging, edits and transactional decisions. `import_history.py` handles optional export restoration. Existing job creation now supports joining the caller's transaction; ordinary job CRUD behavior is unchanged.
+
+Review is separate from ingestion. Unknown facts remain absent, and imported legal eligibility claims never become assessments automatically. A batch retains the exact CSV/text/export even when a per-row CSV original is represented as JSON. User corrections never replace the captured original. HTTP requests remain bounded; no new dependency, LLM service, credentials or scraping is required.
+
+PostgreSQL locks the batch during approval and each item during editing. Approval refreshes each item before checking its revision. Completed items are skipped on retry, preventing duplicate jobs within a batch; independent submissions still go through matching review. Errors roll back all decisions in a request. SQLite is a development fallback and does not provide PostgreSQL's row-lock concurrency guarantees. Cross-batch simultaneous approvals are not globally serialized; normal duplicate review remains available.
+
+Attaching evidence preserves the existing application's authority. Separate imports append an explicit review audit event. Optional history restoration records an immutable snapshot with original event identities/times and validated application fields; it does not backdate new events. Export is intentionally not a replacement for PostgreSQL backups.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /imports` | Stage `format` + `content`; returns extracted items and review issues |
+| `GET /imports?page=1` | Newest batches, 20 per page; omits original batch contents |
+| `GET /imports/export` | Portable JSON job/application/source export |
+| `GET /imports/{batch_id}` | Resume drafts; recompute validation and duplicate context |
+| `PATCH /imports/{batch_id}/{item_id}` | Save partial `fields` with expected `revision`; original is immutable |
+| `POST /imports/{batch_id}/approve` | Atomic `decisions`: import, attach to a matching job, or skip; explicit warning acknowledgement and optional history restoration |
+
+The `attention` job filter supports `Previously reviewed`, `Previously applied`, `Previously rejected`, `Follow-up this week` and `Possibly expired`. Filtering happens before pagination. Returned jobs carry explanatory `attention` strings. Rejection/repost context is presented during import review; no advertisement is automatically rejected or marked expired.
+
+Personal-scale trade-off: matching still scans saved jobs, and batch review repeats that work per item. The 100-item cap bounds typical usage but is not a large-dataset performance guarantee. Next steps are indexed candidate retrieval, exporter-specific adapters and incremental/background extraction if actual volume warrants them. Add future ingestion adapters at the parser boundary and continue producing drafts rather than bypassing approval.

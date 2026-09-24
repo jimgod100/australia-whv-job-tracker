@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 const allowedRoots = new Set([
   "jobs",
+  "imports",
   "applications",
   "companies",
   "sources",

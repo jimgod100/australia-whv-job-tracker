@@ -8,13 +8,16 @@ from app.domain import Eligibility, Priority, Status, Suitability
 
 
 class InputModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
 
 def safe_url(value: str | None) -> str | None:
     if not value:
         return None
+    if not isinstance(value, str) or any(char.isspace() or ord(char) < 32 for char in value):
+        raise ValueError("URL must be text without whitespace or control characters")
     parsed = urlsplit(value)
+    _ = parsed.port
     if (
         parsed.scheme not in ("https", "http")
         or not parsed.hostname
@@ -114,6 +117,14 @@ class ApplicationCreate(ApplicationInput):
     job_id: str
 
 
+class EvidenceInput(InputModel):
+    source: str = Field(default="manual", min_length=1, max_length=100)
+    url: str | None = None
+    external_job_id: str | None = Field(default=None, max_length=200)
+    raw_text: str = Field(default="", max_length=100000)
+    _url = field_validator("url")(safe_url)
+
+
 class CompanyInput(InputModel):
     name: str = Field(min_length=1, max_length=200)
     website: str | None = None
@@ -136,6 +147,16 @@ class MergeInput(InputModel):
 
 
 class JobFilters(InputModel):
+    attention: (
+        Literal[
+            "Previously reviewed",
+            "Previously applied",
+            "Previously rejected",
+            "Follow-up this week",
+            "Possibly expired",
+        ]
+        | None
+    ) = None
     q: str = Field(default="", max_length=200)
     state: str | None = None
     region: str | None = None

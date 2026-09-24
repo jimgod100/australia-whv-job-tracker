@@ -26,6 +26,30 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+class ImportBatch(Base):
+    __tablename__ = "import_batches"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    format: Mapped[str] = mapped_column(String(20))
+    original: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ImportItem(Base):
+    __tablename__ = "import_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    batch_id: Mapped[str] = mapped_column(ForeignKey("import_batches.id"), index=True)
+    position: Mapped[int] = mapped_column()
+    original: Mapped[str] = mapped_column(Text)
+    extracted: Mapped[dict] = mapped_column(JSON)
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id"), index=True)
+    revision: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    __table_args__ = (UniqueConstraint("batch_id", "position"),)
+
+
 class Company(Base):
     __tablename__ = "companies"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)

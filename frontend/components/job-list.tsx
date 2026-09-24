@@ -94,10 +94,15 @@ export function JobList({ applications = false }: { applications?: boolean }) {
             : "One shortlist. Every source, assessment and next step."
         }
         action={
-          <Link href="/jobs/new" className="button primary">
-            <Plus size={18} />
-            Add a job
-          </Link>
+          <div className="import-actions">
+            <Link href="/imports" className="button">
+              Import jobs
+            </Link>
+            <Link href="/jobs/new" className="button primary">
+              <Plus size={18} />
+              Add a job
+            </Link>
+          </div>
         }
       />
       <JobFilters filters={filters} onChange={change} />
@@ -136,6 +141,11 @@ export function JobList({ applications = false }: { applications?: boolean }) {
                     <ArrowUpRight size={14} />
                   </Link>
                   <span className="cell-meta">{job.company}</span>
+                  {job.attention?.map((flag) => (
+                    <span className="cell-meta" key={flag}>
+                      {flag}
+                    </span>
+                  ))}
                   <span className="cell-meta">
                     {job.source}
                     {job.is_demo && " · Demo"}

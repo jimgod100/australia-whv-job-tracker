@@ -17,6 +17,17 @@ export function JobFilters({
   onChange: (key: string, value: string) => void;
 }) {
   const selects: [string, string, readonly string[]][] = [
+    [
+      "attention",
+      "Review & follow-up",
+      [
+        "Previously reviewed",
+        "Previously applied",
+        "Previously rejected",
+        "Follow-up this week",
+        "Possibly expired",
+      ],
+    ],
     ["state", "State", ["SA", "WA", "NT", "QLD", "NSW", "VIC", "TAS", "ACT"]],
     ["region", "Region", regions],
     ["category", "Category", categories],

@@ -3,6 +3,7 @@ from typing import Any
 from sqlalchemy.inspection import inspect
 
 from app.models import Application, Job
+from app.services.intelligence import intelligence
 
 
 def record(obj: Any) -> dict[str, Any]:
@@ -16,6 +17,7 @@ def application_record(app: Application) -> dict[str, Any]:
 def job_record(job: Job) -> dict[str, Any]:
     return {
         **record(job),
+        "attention": intelligence(job),
         "application": application_record(job.application),
         "sources": [record(item) for item in job.sources],
     }

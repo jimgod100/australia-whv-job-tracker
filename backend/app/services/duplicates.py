@@ -25,7 +25,10 @@ def normalize_title(value: str) -> str:
 def canonical_url(url: str | None) -> str | None:
     if not url:
         return None
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
     query = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
@@ -64,12 +67,24 @@ def matching_reasons(job: Job, candidate: Job) -> list[str]:
     title_similarity = SequenceMatcher(
         None, normalize_title(job.title), normalize_title(candidate.title)
     ).ratio()
-    same_location = normalize(job.location) == normalize(candidate.location) or bool(
-        job.postcode and job.postcode == candidate.postcode
+    same_location = bool(
+        job.location
+        and candidate.location
+        and normalize(job.location) == normalize(candidate.location)
+    ) or bool(job.postcode and job.postcode == candidate.postcode)
+    known_names = bool(
+        normalize(job.company)
+        and normalize(candidate.company)
+        and normalize_title(job.title)
+        and normalize_title(candidate.title)
     )
-    if company_similarity == 1 and normalize_title(job.title) == normalize_title(candidate.title):
+    if (
+        known_names
+        and company_similarity == 1
+        and normalize_title(job.title) == normalize_title(candidate.title)
+    ):
         reasons.append("Same company and normalized title")
-    elif company_similarity >= 0.80 and title_similarity >= 0.78 and same_location:
+    elif known_names and company_similarity >= 0.80 and title_similarity >= 0.78 and same_location:
         reasons.append(
             f"Similar company and title ({round(title_similarity * 100)}% title similarity), same location/postcode"
         )

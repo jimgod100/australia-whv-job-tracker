@@ -14,6 +14,7 @@ from starlette.responses import Response
 from app.api import router
 from app.config import settings
 from app.database import SessionLocal
+from app.import_api import router as import_router
 
 if settings.deployment_mode != "local" and len(settings.api_token) < 32:
     raise RuntimeError("Hosted mode requires API_TOKEN of at least 32 characters")
@@ -39,6 +40,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 app.include_router(router, dependencies=[Depends(authenticate)])
+app.include_router(import_router, dependencies=[Depends(authenticate)])
 
 
 @app.middleware("http")

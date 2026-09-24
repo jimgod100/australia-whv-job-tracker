@@ -80,6 +80,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: cp .env.example .env && docker compose up --build --wait
+      - name: Health, migration and volume persistence
+        run: python scripts/verify_compose.py
+        env:
+          COMPOSE_SMOKE_DISPOSABLE: '1'
       - run: docker compose exec -T backend python -m app.seed
       - run: npm ci && npx playwright install --with-deps chromium && npm run test:e2e
         working-directory: frontend

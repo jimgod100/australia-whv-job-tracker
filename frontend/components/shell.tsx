@@ -14,6 +14,7 @@ import {
 
 const navigation = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/imports", label: "Import & review", icon: BriefcaseBusiness },
   { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness },
   { href: "/applications", label: "Applications", icon: Send },
   { href: "/companies", label: "Companies", icon: Building2 },

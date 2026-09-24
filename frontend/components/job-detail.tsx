@@ -56,6 +56,11 @@ export function JobDetail({ id }: { id: string }) {
               </button>
             }
           />
+          {job.attention?.map((flag) => (
+            <p className="notice" key={flag}>
+              {flag}
+            </p>
+          ))}
           {job.merged_into_id && (
             <div className="notice">
               This record was merged.{" "}

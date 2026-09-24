@@ -8,13 +8,22 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 ## Features
 
-- Job discovery, manual and URL/copy import, raw advertisement preservation.
+- Persistent import review queue for URLs, pasted/multiple advertisements, CSV and JSON job exports.
+- Conservative extraction, editable drafts, missing/conflicting fact warnings and atomic batch approval.
+- Duplicate-aware import or evidence attachment, with previous application/rejection context.
+- Review/applied/rejected/follow-up/possible-expiry filters and optional application-history restoration.
 - Search, filters, pagination, sorting, priorities and archive/restore.
 - Explicit WHV, specified-work and March 2027 assessments, with reasons and sources.
 - Application status, CV/cover-letter metadata, dates and append-only edit history.
 - Potential duplicate review and merge, preserving source evidence and original applications.
 - Dashboard, follow-ups, response-rate and category/location/source/eligibility analytics.
 - Opt-in fictional South Australia examples. No demo employer claims represent real vacancies.
+
+## Daily workflow
+
+**Discover → Import & review → Prioritise → Apply → Track responses.** Paste advertisements or upload a CSV/JSON file; review facts and matching jobs before approval. URL inputs are saved without scraping. Use `---` between pasted advertisements and explicit labels such as `Title:`, `Company:`, `Location:` and `State:`.
+
+[Import formats, examples and review guide](docs/importing.md). Job exports retain original information; they are not full database backups.
 
 ## Architecture
 
@@ -118,7 +127,13 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-Local verification completed: **13 backend tests on SQLite and 13 on PostgreSQL 16; 7 frontend tests; 4 Chromium workflows against the production frontend**. Lint, type checks, formatting, production build, migration checks, Compose configuration parsing and Terraform validation passed. Actual Docker startup and Azure deployment remain unverified.
+Local verification completed: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows against the production frontend and PostgreSQL**. Lint, type checks, formatting, production build, migration checks, Compose configuration parsing and Terraform validation passed. Actual Docker startup and Azure deployment remain unverified.
+
+## GitHub readiness
+
+The repository retains the existing `main` history from `87ceacf`. No remote has been configured or pushed by this task. Create an empty GitHub repository, then set its URL and push `main` when ready. Local environment files, databases, dependency directories, build outputs and Terraform state are ignored. The example password is for disposable/local use only.
+
+PRs and pushes to `main` run lint, type checks, tests, build and infrastructure validation. The backend job runs the same suite against **a real PostgreSQL 16 service**. The browser job builds the frontend/backend images and starts all three services, checks migrations, recreates containers and verifies named-volume persistence before browser tests. `scripts/verify_compose.py` is guarded by `COMPOSE_SMOKE_DISPOSABLE=1` because it creates synthetic data and restarts the stack. GitHub execution remains unverified until the repository is pushed. The manual image workflow publishes to GHCR only when explicitly triggered; it does not deploy Azure.
 
 ## Deployment
 
@@ -140,7 +155,7 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 
 ![Desktop dashboard](docs/screenshots/dashboard-desktop.png)
 
-[Job list](docs/screenshots/jobs-desktop.png) · [Job detail and application](docs/screenshots/job-detail-desktop.png) · [Mobile dashboard](docs/screenshots/dashboard-mobile.png)
+[Import review](docs/screenshots/import-review.png) · [Job list](docs/screenshots/jobs-desktop.png) · [Job detail and application](docs/screenshots/job-detail-desktop.png) · [Mobile dashboard](docs/screenshots/dashboard-mobile.png)
 
 ## Roadmap
 
