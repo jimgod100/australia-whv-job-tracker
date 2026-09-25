@@ -1,5 +1,7 @@
 # Australia WHV Job Tracker
 
+[![Quality](https://github.com/jimgod100/australia-whv-job-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/jimgod100/australia-whv-job-tracker/actions/workflows/ci.yml)
+
 A personal job-search workspace for a March 2027 arrival in South Australia, built as a full-stack and Azure engineering portfolio project.
 
 ## Problem
