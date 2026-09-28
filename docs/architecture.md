@@ -56,15 +56,13 @@ Search is a case-insensitive, escaped title/company/location substring. Filters 
 Known client errors return 404, 409 or a sanitized 422 field/message list. Unexpected errors return a generic 500 response and are logged on the server. URLs must be HTTP(S), without embedded credentials. The API does not retrieve these URLs.
 
 
-## Staged ingestion
-
 ## Infrastructure validation boundary
 
 The `Quality` workflow runs database tests against a disposable PostgreSQL 16 service and separately builds the production Compose stack. `scripts/verify_compose.py` checks startup migrations, SQL connectivity, API health, the frontend API proxy, seed idempotency and retained job/application/history/import data after container restart, recreation and `compose down`/`up`. It never deletes the named database volume. The browser job then runs Chromium workflows against the production containers. Test fixtures must never target a personal database.
 
 Hosted Linux runner results and local Windows Docker results are recorded separately in [validation.md](validation.md). A passing remote container job does not establish that a local WSL installation works. Cloud deployment remains manual; no Azure resources are provisioned by the quality workflow.
 
-## Staged ingestion details
+## Staged ingestion
 
 The additive migration `1a09a2fe3a73` follows `c575b5caae34`; the original schema is unchanged. `import_batches` stores exact submitted content and format. `import_items` stores per-advertisement originals, extracted JSON, warnings, status, revision and resulting job foreign key. A unique batch/position constraint preserves ordering; batch, status and resulting-job indexes support queue access.
 

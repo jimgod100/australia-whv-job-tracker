@@ -46,10 +46,10 @@ Next.js App Router, strict TypeScript, React, Tailwind CSS, FastAPI, Pydantic, S
 
 ## Local Development
 
-Prerequisites: Docker Engine/Desktop with Compose v2. The default ports are 3000 and 8000. PostgreSQL is private to the Compose network.
+Prerequisites: Docker Engine/Desktop with the `docker compose` plugin (v2 or later). The default ports are 3000 and 8000. PostgreSQL is private to the Compose network. Windows Docker Desktop requires a working WSL2 installation.
 
 ```sh
-git clone <your-repository-url>
+git clone https://github.com/jimgod100/australia-whv-job-tracker.git
 cd australia-whv-job-tracker
 cp .env.example .env
 docker compose up --build
@@ -129,13 +129,13 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-Local verification completed: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows against the production frontend and PostgreSQL**. Lint, type checks, formatting, production build, migration checks, Compose configuration parsing and Terraform validation passed. Actual Docker startup and Azure deployment remain unverified.
+Verified locally and in GitHub Actions: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows**. The remote browser job runs against real production Docker Compose containers. Lint, type checks, formatting, production build, migrations and Terraform validation passed. See the validation report for separate Windows runtime results; Azure deployment has not been attempted.
 
 ## GitHub readiness
 
-The repository retains the existing `main` history from `87ceacf`. No remote has been configured or pushed by this task. Create an empty GitHub repository, then set its URL and push `main` when ready. Local environment files, databases, dependency directories, build outputs and Terraform state are ignored. The example password is for disposable/local use only.
+The [GitHub repository](https://github.com/jimgod100/australia-whv-job-tracker) is private during validation and retains the complete history, including `87ceacf` and `0c9979d`. Cloning requires authorized GitHub access. Local environment files, databases, dependency directories, build outputs and Terraform state are ignored. The example password is for disposable/local use only.
 
-PRs and pushes to `main` run lint, type checks, tests, build and infrastructure validation. The backend job runs the same suite against **a real PostgreSQL 16 service**. The browser job builds the frontend/backend images and starts all three services, checks migrations, recreates containers and verifies named-volume persistence before browser tests. `scripts/verify_compose.py` is guarded by `COMPOSE_SMOKE_DISPOSABLE=1` because it creates synthetic data and restarts the stack. GitHub execution remains unverified until the repository is pushed. The manual image workflow publishes to GHCR only when explicitly triggered; it does not deploy Azure.
+PRs and pushes to `main` run lint, type checks, tests, build and infrastructure validation. The backend job runs the same suite against **a real PostgreSQL 16 service**. The browser job builds all services and checks migrations, seed idempotency, frontend/API connectivity and named-volume persistence after restart, recreation and down/up. `scripts/verify_compose.py` requires `COMPOSE_SMOKE_DISPOSABLE=1` because it creates synthetic data and restarts the stack; it never deletes the volume. [Quality run #2](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36084389962) passed all four jobs. The manual image workflow publishes to GHCR only when explicitly triggered; it does not deploy Azure.
 
 ## Deployment
 
