@@ -129,7 +129,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-Verified locally and in GitHub Actions: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows**. The remote browser job runs against real production Docker Compose containers. Lint, type checks, formatting, production build, migrations and Terraform validation passed. See the validation report for separate Windows runtime results; Azure deployment has not been attempted.
+Verified locally and in GitHub Actions: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows**. Production Docker Compose execution passed on both Windows/WSL2 and the GitHub Linux runner, including all three health checks, migrations, seed idempotency and retained data after restart/recreation/down-up. Lint, type checks, formatting, production build and Terraform validation passed. See the validation report for dated commands and results; Azure deployment has not been attempted.
 
 ## GitHub readiness
 

@@ -1,6 +1,6 @@
 # Verification report
 
-Original local application checks were completed on **24 September 2026**. Infrastructure verification continued from `0c9979d` on **25–28 September 2026**, preserving the architecture and full Git history. Results below distinguish native Windows, local Docker and actual GitHub-hosted Docker execution.
+Original local application checks were completed on **24 September 2026**. Infrastructure verification continued from `0c9979d` on **25–29 September 2026**, preserving the architecture and full Git history. Results below distinguish native Windows, local Docker and actual GitHub-hosted Docker execution.
 
 ## Original local checks (24 September 2026)
 
@@ -51,7 +51,7 @@ The seven browser workflows exercise:
 
 Repeat runs initially encountered synthetic advertisements from prior runs, which the duplicate detector correctly flagged. Import browser fixtures now use independent UUIDs so isolation does not weaken duplicate detection. All final workflows passed. Test screenshots contain fictional data only.
 
-## Infrastructure and GitHub verification (25–28 September 2026)
+## Infrastructure and GitHub verification (25–29 September 2026)
 
 [Private repository](https://github.com/jimgod100/australia-whv-job-tracker). The original four commits, including `87ceacf` and `0c9979d`, were pushed without squashing or rewriting history. Browser creation used the existing GitHub account; Git over HTTPS successfully pushed the repository. The connector returned 404 for the new private repository, so actual workflow status and logs were inspected through the authenticated GitHub browser.
 
@@ -61,6 +61,7 @@ Repeat runs initially encountered synthetic advertisements from prior runs, whic
 | --- | --- | --- |
 | [Quality #1](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36084225160) | `0c9979d` | All four jobs passed; initial production Docker runtime, recreation persistence and 7 Chromium tests |
 | [Quality #2](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36084389962) | `bc4f926` | All four jobs passed in 4m 30s; expanded restart/recreation/down-up persistence and seed idempotency |
+| [Quality #3](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36409990800) | `86fb972` | All four jobs passed again after the GitHub documentation update |
 
 The backend job executed `pytest -q` against SQLite (**40 passed**) and again with `TEST_DATABASE_URL` against a real PostgreSQL 16 service (**40 passed**). `alembic upgrade head && alembic check` passed with no schema drift. Ruff, formatting and mypy passed. Frontend lint, formatting, strict type checking, **11 Vitest tests** and the production Next.js build passed. Terraform format/init/validate and Compose configuration validation passed without deploying resources.
 
@@ -89,9 +90,51 @@ Docker Desktop **4.91.0** was successfully installed from the official `Docker.D
 winget install --id Docker.DockerDesktop --exact --source winget --accept-source-agreements --accept-package-agreements --override 'install --user --quiet --accept-license --backend=wsl-2'
 ```
 
-The current shell did not inherit the new PATH, so verification used `$env:LOCALAPPDATA/Programs/DockerDesktop/resources/bin/docker.exe` directly. `docker --version` returned **29.8.0**; `docker compose version` returned **v5.5.1**. Docker Desktop was actually launched. `docker info` and `docker compose up --build --wait` failed; its diagnostic log reported **WSL is not installed**. No local containers started, so remote CI success must not be presented as local Windows runtime proof.
+The current shell did not inherit the new PATH, so verification used `$env:LOCALAPPDATA/Programs/DockerDesktop/resources/bin/docker.exe` directly and prepended that directory to PATH for Compose scripts. `docker --version` returned **29.8.0**; `docker compose version` returned **v5.5.1**. The first actual launch and `docker compose up --build --wait` failed because WSL was not installed.
 
-The official `Microsoft.WSL` 2.7.13 installation was attempted with winget. The first non-elevated attempt failed with **0x80073d28**, requiring administrator authorization. The 25 September elevated attempt was cancelled at UAC. On 28 September the elevated installer started successfully; at 18:29 Taipei time Windows reported an active download (182 MB of 519 MB), so installation was still pending at this checkpoint. No automatic reboot or paid cloud deployment was performed.
+The official `Microsoft.WSL` 2.7.13 installation was attempted with winget. The first non-elevated attempt failed with **0x80073d28**, requiring administrator authorization. The 25 September elevated attempt was cancelled at UAC. The 28 September elevated installation **succeeded with exit code 0 at 18:31 Taipei time**. `wsl --version` reported **2.7.13.0**, kernel **6.18.33.2-2**; `wsl --status` succeeded with default version 2. No reboot was required to start the Engine, and none was performed.
+
+Docker Desktop then encountered inaccessible stale Windows AF_UNIX sockets in its runtime directories, matching the reported [Docker startup issue](https://github.com/docker/for-win/issues/15064). Normal `docker desktop stop --timeout 20` failed; `docker desktop stop --force --timeout 15` stopped the failed startup. After checking the paths and contents, the socket-only `docker-secrets-engine` and `Docker/run` directories under LOCALAPPDATA were renamed to dated `.stale-*` backups. No factory reset, Docker data-directory deletion or volume deletion was used. After relaunch, **`docker info` succeeded: Server 29.8.0, OS linux**.
+
+### Actual local Docker execution (29 September 2026)
+
+Docker Desktop restarted successfully without repeating the socket workaround. The real Windows-hosted Linux Engine reported **29.8.0**. Both application images built successfully. The backend build context initially included local mypy cache files; `.dockerignore` now excludes mypy, coverage, bytecode and egg metadata. After rebuilding, an in-container assertion confirmed `/app/.mypy_cache` was absent.
+
+Executed from the repository root, with the installed Docker CLI directory on PATH:
+
+```powershell
+docker --version
+docker compose version
+docker info --format 'Server={{.ServerVersion}} OS={{.OSType}}'
+docker compose build
+docker compose up --build -d --wait --wait-timeout 180
+docker compose ps
+docker compose logs --tail 25 backend postgres
+docker volume inspect australia-whv-job-tracker_postgres_data --format '{{.Name}} {{.Driver}}'
+$env:COMPOSE_SMOKE_DISPOSABLE='1'
+backend/.venv/Scripts/python.exe scripts/verify_compose.py
+docker compose exec -T backend alembic current
+docker compose exec -T backend alembic check
+# From frontend/:
+$env:E2E_BASE_URL='http://localhost:3000'
+npm run test:e2e
+```
+
+| Local check | Actual result |
+| --- | --- |
+| Production build and first startup | Passed; frontend, backend and PostgreSQL all **healthy** |
+| Clean database | PostgreSQL log showed initialization and `CREATE DATABASE`; API returned **0 jobs** before seeding |
+| Migrations / SQL connectivity | `1a09a2fe3a73 (head)`; no new upgrade operations; PostgreSQL **16.15** |
+| HTTP / service communication | API `/health` returned `{"status":"ok"}`; frontend `/imports` and same-origin `/api/jobs/{id}` passed |
+| Named volume | `australia-whv-job-tracker_postgres_data`, local driver; retained throughout |
+| Seed / duplicate protection | Both seed calls succeeded with unchanged job count after the second call |
+| `docker compose restart` | Health, frontend proxy and persisted records passed |
+| Forced container recreation | Health, frontend proxy and persisted records passed |
+| `docker compose down` then `up` | Health, frontend proxy and persisted records passed; no volume deletion |
+| Production Chromium E2E | **7 passed in 7.6s**, against the actual Docker frontend/backend/PostgreSQL |
+| Browser inspection | Chrome opened `http://localhost:3000`; dashboard displayed the retained sentinel and demo jobs |
+
+The identifiable sentinel was `Persistence smoke 26e1b3d0-adba-4e13-bc2a-4746b6f0bb3d` (job `9c3bf962-909f-445b-a7de-441d23d6edca`). Its Applied status, `CI-only` resume metadata and two history events survived every lifecycle check; the saved import item remained pending. Fictional demo/test data remains in the local volume for inspection. E2E-generated screenshot changes were restored to the curated README examples, avoiding unrelated generated changes in this infrastructure commit. All three services were left running for local use.
 
 ### Publication and security checks
 
@@ -103,7 +146,7 @@ The 25 September `npm audit --omit=dev` returned **0 runtime vulnerabilities**. 
 
 ## Remaining limitations
 
-- Production Docker runtime and named-volume lifecycle checks passed on the GitHub Linux runner. Local Windows Docker runtime still depends on completing WSL setup; see the installation record above. No paid resources or Azure deployment were attempted.
+- Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
 - JSON export preserves job/application/source content but does not restore database identities, merge relationships, company-only/document metadata or import drafts. Use PostgreSQL backups for full recovery.
 - Matching is designed for personal datasets; batch review scans existing jobs per advertisement. Maximum 100 records per batch. Cross-batch approvals are not globally serialized; SQLite has weaker concurrency guarantees than PostgreSQL.
