@@ -29,7 +29,7 @@ Incremental synchronization uses a two-day overlapping date query from the last 
 
 Only metadata and a short Gmail snippet are retained: mailbox-namespaced message/thread IDs, sender/recipient addresses, subject, received/sent occurrence, capture time, attachment filenames, provider link and review/proposal data. The API field mask excludes MIME body bytes and attachment bytes, and inspects filename nesting up to four levels. No full mailbox copy, email bodies or attachment downloads are stored. Unmatched records remain proposals; no job is created automatically.
 
-Sent messages propose Applied/Email with the sent date when application wording is present. Resume/cover metadata requires exactly one existing DocumentVersion matching the attachment filename. Incoming classifications require explicit application-related rejection/interview/offer/confirmation language. Generic negative words do not imply rejection. Only a labelled ISO interview date is parsed; incomplete snippets stay uncertain.
+Sent messages propose Applied/Email with the sent date when application wording is present. Replies and forwards require explicit application intent in their excerpt rather than inheriting an application subject. Resume/cover metadata requires exactly one existing DocumentVersion matching the attachment filename. Incoming classifications require explicit application-related rejection/interview/offer/confirmation language. Generic negative words do not imply rejection. Only a labelled ISO interview date is parsed; incomplete snippets stay uncertain.
 
 ## Disconnect and controlled verification
 
