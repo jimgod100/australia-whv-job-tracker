@@ -22,3 +22,8 @@ coverage/
 .mypy_cache/
 *.egg-info/
 build/
+*.enc
+*.enc.lock
+*.enc.tmp
+credentials*.json
+client_secret*.json

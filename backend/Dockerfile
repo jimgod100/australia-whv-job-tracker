@@ -2,9 +2,10 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY pyproject.toml ./
-COPY app ./app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir --no-deps . && useradd --create-home tracker
+RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home tracker && mkdir -p /home/tracker/.local/share/whv && chown -R tracker:tracker /home/tracker/.local
+COPY app ./app
+RUN pip install --no-cache-dir --no-deps .
 COPY . .
 USER tracker
 EXPOSE 8000

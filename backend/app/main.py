@@ -14,6 +14,8 @@ from starlette.responses import Response
 from app.api import router
 from app.config import settings
 from app.database import SessionLocal
+from app.evidence_api import router as evidence_router
+from app.gmail_api import router as gmail_router
 from app.import_api import router as import_router
 
 if settings.deployment_mode != "local" and len(settings.api_token) < 32:
@@ -41,6 +43,8 @@ app.add_middleware(
 )
 app.include_router(router, dependencies=[Depends(authenticate)])
 app.include_router(import_router, dependencies=[Depends(authenticate)])
+app.include_router(evidence_router, dependencies=[Depends(authenticate)])
+app.include_router(gmail_router, dependencies=[Depends(authenticate)])
 
 
 @app.middleware("http")
@@ -91,5 +95,6 @@ async def conflict(_request: Request, _error: IntegrityError) -> JSONResponse:
 
 @app.exception_handler(Exception)
 async def unexpected(_request: Request, error: Exception) -> JSONResponse:
-    logging.getLogger(__name__).exception("Unexpected request failure", exc_info=error)
+    # Exceptions may contain upstream mailbox payloads, tokens or database values.
+    logging.getLogger(__name__).error("Unexpected request failure (%s)", type(error).__name__)
     return JSONResponse(status_code=500, content={"detail": "Unexpected server error"})

@@ -16,13 +16,14 @@ from app.services.import_history import restore_history
 from app.services.import_parser import parse_input
 from app.services.import_review import review_item
 from app.services.jobs import create_job, source_for
+from app.services.recommendations import parse_recommendations
 
 router = APIRouter(prefix="/imports", tags=["Import review"])
 
 
 class BatchInput(InputModel):
     model_config = ConfigDict(str_strip_whitespace=False)
-    format: Literal["url", "text", "csv", "json"]
+    format: Literal["url", "text", "csv", "json", "recommendations"]
     content: str = Field(min_length=1, max_length=700000)
 
 
@@ -77,7 +78,11 @@ def export_jobs(db: Session = Depends(get_db)) -> dict:
 
 @router.post("", status_code=201)
 def stage(payload: BatchInput, db: Session = Depends(get_db)) -> dict:
-    parsed = parse_input(payload.format, payload.content)
+    parsed = (
+        parse_recommendations(payload.content)
+        if payload.format == "recommendations"
+        else parse_input(payload.format, payload.content)
+    )
     batch = ImportBatch(format=payload.format, original=payload.content)
     db.add(batch)
     db.flush()
