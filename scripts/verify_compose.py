@@ -48,6 +48,30 @@ def main() -> None:
     batch = request(
         "/imports", {"format": "text", "content": "Title: CI-only saved draft"}, "POST"
     )
+    evidence_payload = {
+        "events": [
+            {
+                "provider": "manual",
+                "provider_event_id": "CI evidence " + str(uuid4()),
+                "direction": "platform",
+                "subject": "Fictional employer viewed evidence",
+                "raw_metadata": {
+                    "company": job["company"],
+                    "title": job["title"],
+                    "platform_status": "Employer viewed",
+                },
+                "evidence_excerpt": "Synthetic CI-only platform evidence; no live account used.",
+            }
+        ]
+    }
+    evidence = request("/activity/import", evidence_payload, "POST")["items"][0]
+    assert evidence["proposed_status"] is None
+    approved = request(
+        f"/activity/{evidence['id']}/approve",
+        {"revision": 1, "status": "Applied", "fields": {}},
+        "POST",
+    )
+    assert approved["review_status"] == "approved"
     compose("exec", "-T", "backend", "alembic", "check")
     compose(
         "exec",
@@ -80,10 +104,29 @@ def main() -> None:
         saved = request(f"/jobs/{job['id']}")
         assert saved["application"]["status"] == "Applied"
         assert saved["application"]["resume_version"] == "CI-only"
-        assert len(saved["application"]["history"]) == 2
+        assert len(saved["application"]["history"]) == 3
+        assert (
+            saved["application"]["history"][-1]["changes"]["external_evidence"]["id"]
+            == evidence["id"]
+        )
+        assert request("/activity/import", evidence_payload, "POST")["created"] == 0
+        assert (
+            request(f"/jobs/{job['id']}/timeline")["external_events"][0][
+                "review_status"
+            ]
+            == "approved"
+        )
         assert request(f"/imports/{batch['id']}")["items"][0]["status"] == "pending"
         assert request("/jobs")["total"] == seeded_total
         assert request("/health")["status"] == "ok"
+        compose(
+            "exec",
+            "-T",
+            "backend",
+            "python",
+            "-c",
+            "import os; assert os.stat('/home/tracker/.local/share/whv').st_mode & 0o777 == 0o700",
+        )
         with urlopen(
             f"http://localhost:3000/api/jobs/{job['id']}", timeout=20
         ) as response:

@@ -140,8 +140,14 @@ def approve_event(db: Session, event: ExternalApplicationEvent, decision: Approv
         "occurred_at": event.occurred_at.isoformat() if event.occurred_at else None,
         "captured_at": event.captured_at.isoformat(),
         "reviewed_at": reviewed.isoformat(),
+        "source_application_date": event.raw_metadata.get("application_date"),
         "historical_backfill": bool(
             event.occurred_at and event.occurred_at.date() < app.created_at.date()
+        )
+        or any(
+            isinstance(getattr(validated, field), date)
+            and getattr(validated, field) < app.created_at.date()
+            for field in decision.fields
         ),
         "description": "External evidence approved by user; original application history retained",
     }

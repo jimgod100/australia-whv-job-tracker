@@ -29,7 +29,10 @@ def test_platform_proposals_and_duplicate_capture(client: TestClient, provider: 
     )
     assert repeated["proposed_status"] == "Applied"
     assert client.get(f"/jobs/{item['id']}").json()["application"]["status"] == "Not reviewed"
-    approve(client, event)
+    reviewed = approve(client, event)
+    history = client.get(f"/jobs/{item['id']}").json()["application"]["history"][-1]
+    assert history["changes"]["external_evidence"]["historical_backfill"] is True
+    assert reviewed["approved_status"] == "Applied"
     rejected = stage(
         client,
         provider=provider,

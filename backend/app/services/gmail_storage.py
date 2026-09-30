@@ -30,6 +30,8 @@ class GmailStorage:
             raise HTTPException(503, "Invalid Gmail encryption configuration") from None
         self.path = Path(settings.gmail_storage_path)
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            self.path.parent.chmod(0o700)
 
     def load(self) -> dict:
         if not self.path.exists():

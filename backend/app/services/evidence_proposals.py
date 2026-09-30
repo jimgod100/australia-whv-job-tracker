@@ -14,7 +14,17 @@ def propose(db: Session, event: ExternalApplicationEvent) -> None:
     status = None
     occurred = event.occurred_at.date().isoformat() if event.occurred_at else None
     if event.direction == "outgoing":
-        if re.search(r"\b(application|applying|apply for|resume|cv|curriculum vitae)\b", text):
+        reply = bool(re.match(r"^(?:re|fw|fwd)\s*:", event.subject, re.IGNORECASE))
+        explicit_application = bool(
+            re.search(
+                r"(?:i am applying|please find (?:attached|my)|attached (?:my )?(?:resume|cv))",
+                event.evidence_excerpt,
+                re.IGNORECASE,
+            )
+        )
+        if (not reply or explicit_application) and re.search(
+            r"\b(application|applying|apply for|resume|cv|curriculum vitae)\b", text
+        ):
             event.source_type = "sent_email"
             status = "Applied"
             fields["application_method"] = "Email"

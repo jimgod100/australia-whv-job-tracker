@@ -145,7 +145,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends local verification to **59 backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests** against local Docker, plus lint, types, migrations and production builds. See [actual results and remote run status](docs/validation.md). Google OAuth/mailbox access and live authenticated platform markup remain separate, unverified boundaries. Azure deployment has not been attempted.
+The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends local verification to **60 backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests** against local Docker, plus lint, types, migrations and production builds. See [actual results and remote run status](docs/validation.md). Google OAuth/mailbox access and live authenticated platform markup remain separate, unverified boundaries. Azure deployment has not been attempted.
 
 ## GitHub readiness
 

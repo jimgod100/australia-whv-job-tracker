@@ -9,4 +9,4 @@ RUN pip install --no-cache-dir --no-deps .
 COPY . .
 USER tracker
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "chmod 700 /home/tracker/.local/share/whv && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

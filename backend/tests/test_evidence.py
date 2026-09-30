@@ -137,6 +137,23 @@ def test_conservative_incoming_classification(client: TestClient) -> None:
         assert ambiguous["proposed_status"] is None
 
 
+def test_outgoing_reply_does_not_reapply_without_explicit_intent(client: TestClient) -> None:
+    job(client)
+    reply = stage(
+        client,
+        subject="Re: Application - Vintage Cellar Hand",
+        evidence_excerpt="Thank you for the update.",
+    )
+    assert reply["proposed_status"] is None
+    explicit = stage(
+        client,
+        provider_event_id="explicit-reply",
+        subject="Re: Application - Vintage Cellar Hand",
+        evidence_excerpt="Please find attached my resume for this application.",
+    )
+    assert explicit["proposed_status"] == "Applied"
+
+
 def test_batch_approval_success_and_rollback_on_stale_application(client: TestClient) -> None:
     one = job(client)
     two = job(client, title="Fixture Packing Worker", company="Demo Packing")

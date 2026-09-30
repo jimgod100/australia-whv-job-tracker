@@ -150,8 +150,8 @@ Development continued from `da11d12` on `feature/application-evidence-hub`; main
 
 | Executed check | Actual result |
 | --- | --- |
-| Full backend suite, SQLite + foreign keys | **59 passed** |
-| Full backend suite, real PostgreSQL 16 Docker service | **59 passed in 16.21s**, isolated disposable database |
+| Full backend suite, SQLite + foreign keys | **60 passed** |
+| Full backend suite, real PostgreSQL 16 Docker service | **60 passed in 16.28s**, isolated disposable database |
 | Ruff lint/format and mypy | Passed; 30 application source files checked |
 | Vitest / Testing Library | **17 passed**, four files |
 | ESLint / strict TypeScript / Prettier | Passed |
@@ -200,7 +200,13 @@ The first isolated database port attempt hit a Windows excluded port range; usin
 
 New coverage includes idempotent Gmail/platform imports, conservative outgoing/incoming proposals, explicit/unknown interview dates, unrelated negative wording, manual and ambiguous matching, stale approvals, batch rollback/safety, historical dates, immutable history, payload/HTML/URL validation, server-only encrypted tokens, OAuth browser binding/one-time state, refresh after storage restart, incremental pagination, disconnect evidence retention, recommendation provenance/evidence rules and incomplete email-derived drafts.
 
-Remote feature-branch CI and PR publication will be recorded after their actual execution. Real Gmail OAuth remains **unverified and credential-dependent**; synthetic CI success does not verify Google consent, live snippets or token persistence with a real account. Live platform markup also remains unverified.
+The branch was pushed and [PR #1](https://github.com/jimgod100/australia-whv-job-tracker/pull/1) opened against main without merging. [Quality #5](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36718958015) passed all four jobs on `ec56fdd`: 59 backend tests on both SQLite and PostgreSQL, 17 frontend tests, 12 Chromium tests, lint/types/build, migrations, Terraform/Compose validation and real container lifecycle checks. Subsequent hardening adds a 60th backend test and external-evidence checks to the existing Compose smoke test; its remote run is recorded separately once completed.
+
+A targeted scan of 150 tracked/proposed source files and 149 historical blobs found no recognized provider credential/private-key patterns or sensitive runtime filenames. Relative documentation targets all existed. This is a bounded pattern/filename scan, not a comprehensive security audit. Actual Google credentials are absent and integration remains disabled.
+
+A synthetic external proposal `b6e022a7-6705-419b-b23e-d7a5acc8b378` and linked pending draft `f2259aa4-1ab2-4356-9177-592b2ea3509e` retained exact record snapshots through local Compose restart and down/up. Re-import returned zero new records after both operations. Neither persistent volume was deleted.
+
+Real Gmail OAuth remains **unverified and credential-dependent**; synthetic CI success does not verify Google consent, live snippets or token persistence with a real account. Live platform markup also remains unverified.
 
 ## Remaining limitations
 
