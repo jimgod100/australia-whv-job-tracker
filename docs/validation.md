@@ -146,7 +146,7 @@ The 25 September `npm audit --omit=dev` returned **0 runtime vulnerabilities**. 
 
 ## Application Evidence Hub — 30 September 2026
 
-Development continued from `da11d12` on `feature/application-evidence-hub`; main was preserved. All new tests use fictional records and mocked Google responses. No real Gmail account was connected, no email was sent/modified, no job application was submitted, and no cloud resources were deployed.
+Development continued from `da11d12` on `feature/application-evidence-hub`; main was preserved. All automated tests use fictional records and mocked Google responses. Controlled real Gmail verification was performed separately after CI, as recorded below. No email was sent/modified, no job application was submitted, and no paid cloud resources were deployed.
 
 | Executed check | Actual result |
 | --- | --- |
@@ -202,13 +202,21 @@ New coverage includes idempotent Gmail/platform imports, conservative outgoing/i
 
 The branch was pushed and [PR #1](https://github.com/jimgod100/australia-whv-job-tracker/pull/1) opened against main without merging. [Quality #5](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36718958015) passed all four jobs on `ec56fdd`. After additional reply/date/privacy hardening, [Quality #6](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36720254962) passed all four jobs on `ac69cba`: **60 backend tests on SQLite (3.22s) and PostgreSQL (18.59s), 17 frontend tests, 12 Chromium tests (20.3s)**, lint/format/types/production build, PostgreSQL migrations, Terraform/Compose validation and real container lifecycle checks. These counts and persistence results were checked in the actual job logs, not inferred from workflow configuration.
 
-A targeted final scan of 150 tracked source files and 213 historical blobs found no recognized provider credential/private-key patterns or sensitive runtime filenames. Relative documentation targets all existed. This is a bounded pattern/filename scan, not a comprehensive security audit. Actual Google OAuth client credentials are absent and integration remains disabled.
+A targeted scan before real OAuth setup of 150 tracked source files and 213 historical blobs found no recognized provider credential/private-key patterns or sensitive runtime filenames. Relative documentation targets all existed. This is a bounded pattern/filename scan, not a comprehensive security audit. Client credentials were subsequently configured only in the ignored local `.env`; they were not added to the repository.
 
 A synthetic external proposal `b6e022a7-6705-419b-b23e-d7a5acc8b378` and linked pending draft `f2259aa4-1ab2-4356-9177-592b2ea3509e` retained exact record snapshots through local Compose restart and down/up. Re-import returned zero new records after both operations. Neither persistent volume was deleted.
 
 The extended `COMPOSE_SMOKE_DISPOSABLE=1 python scripts/verify_compose.py` also passed locally and in Quality #6. It checked a matched, explicitly approved external event, its linked third immutable application-history entry and timeline provenance after restart, forced recreation and down/up. Seed calls remained duplicate-safe, repeated evidence import created no new record, and the credential directory remained private. The separately identified disposable PostgreSQL test container and its anonymous fixture volume were removed after testing; the application's `postgres_data` and `gmail_credentials` named volumes were retained. All three application services were left healthy for local use.
 
-Real Gmail OAuth remains **unverified and credential-dependent**; synthetic CI success does not verify Google consent, live snippets or token persistence with a real account. Live platform markup also remains unverified.
+### Controlled real Gmail verification
+
+After explicit user acceptance of Google's terms/data policy and authorization to configure the local OAuth client, a Google test project/app and localhost Web client were created. Gmail API was enabled without activating billing or the free trial. Client configuration and a generated encryption key were stored only in the ignored local `.env`; the user personally completed Google's test-app warning and read-only consent. The actual status endpoint returned `enabled=true`, `connected=true` and only `gmail.readonly`.
+
+The controlled range was 14–22 September 2026, further narrowed with separate Sent application-subject and Inbox interview/rejection/confirmation queries. First sync examined **9 Sent messages** in one page and **12 Inbox messages** in two pages, creating **21 proposals**. Repeating all three pages examined the same 21 messages and created **0 new records**. All 21 real records remained `needs_match`; none was linked to a demo job or approved automatically. Occurrence/capture times and sanitized evidence are stored only in the local database. No personal message IDs, addresses, subjects, excerpts or credential values are included in this report or CI fixtures.
+
+For a real refresh check, only the encrypted local access-expiry timestamp was set to zero (credentials retained), then `docker compose restart backend` and `docker compose up -d --wait` were executed. The subsequent identical Sent query succeeded, examined **9 messages**, created **0 records**, and the stored expiry advanced beyond the current time, confirming an actual Google refresh-token exchange after restart. The real 21 records remained present and unapproved; credential file/directory modes were 0600/0700. No email was sent, labelled, archived, modified or deleted.
+
+Real manual matching/approval and the resulting canonical ApplicationEvent remain pending the user's specific job confirmation. Their fixture/E2E paths passed, but that is not a claim of completed real approval. Live authenticated platform markup remains unverified. The application volume now contains private mailbox evidence: do not run the destructive-table test fixtures, Compose smoke helper or demo browser workflows against this personal stack. Use a separate disposable stack/database for future tests.
 
 ## Remaining limitations
 
@@ -216,7 +224,7 @@ Real Gmail OAuth remains **unverified and credential-dependent**; synthetic CI s
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
 - JSON export preserves job/application/source content but does not restore database identities, merge relationships, company-only/document metadata or import drafts. Use PostgreSQL backups for full recovery.
 - Matching is designed for personal datasets; batch review scans existing jobs per advertisement. Maximum 100 records per batch. Cross-batch approvals are not globally serialized; SQLite has weaker concurrency guarantees than PostgreSQL.
-- Calendar flags use the API server date; expiry does not verify a live advertisement. Gmail adapter implementation is fixture-tested but no actual email account has been authorized. There is no scraper, feed scheduler or legal-rules engine.
+- Calendar flags use the API server date; expiry does not verify a live advertisement. Real Gmail OAuth/sync/idempotency/refresh passed; real job matching/approval is pending human review. There is no scraper, feed scheduler or legal-rules engine.
 - Two upstream backend test deprecation warnings remain (Starlette/httpx transport and AnyIO alias). Playwright's NO_COLOR/FORCE_COLOR warning does not affect tests.
 - Azure authentication, telemetry instrumentation and live monitoring remain future work. The original optional WebMCP tool is only verified through its mocked registry test.
 

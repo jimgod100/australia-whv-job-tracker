@@ -11,7 +11,7 @@ Working Holiday job searches span job boards, copied social posts and employer p
 ## Features
 
 - Activity Inbox for external application proposals, manual matching, explicit approval/dismissal and safe batch review.
-- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. **Real mailbox authorization is not yet verified.**
+- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. Real OAuth, a narrow Sent/Inbox sync, duplicate protection and refresh after restart have been verified locally; see the validation report for the remaining approval boundary.
 - Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Live authenticated site markup is not yet verified.
 - Versioned ChatGPT Daily Search JSON ingestion through Import & review.
 - Job evidence timeline linking approved external records to immutable canonical application events.
@@ -145,7 +145,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends local verification to **60 backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests** against local Docker, plus lint, types, migrations and production builds. See [actual results and remote run status](docs/validation.md). Google OAuth/mailbox access and live authenticated platform markup remain separate, unverified boundaries. Azure deployment has not been attempted.
+The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends local verification to **60 backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests** against local Docker, plus lint, types, migrations and production builds. See [actual results and remote run status](docs/validation.md). Real Gmail OAuth, narrow Sent/Inbox synchronization, repeated imports and refresh after restart passed separately from CI fixtures. Real canonical approval and live authenticated platform markup remain pending human review/verification. Azure deployment has not been attempted.
 
 ## GitHub readiness
 
@@ -155,7 +155,7 @@ PRs and pushes to `main` run lint, type checks, tests, build and infrastructure 
 
 ## Deployment
 
-Local operation needs no accounts. No cloud resources have been created. Azure is the target; the app has not been published to Sites because the requested Python/PostgreSQL deployment uses a separate Azure architecture.
+Local job tracking needs no external accounts. Optional Gmail uses a Google OAuth test project/client; no paid hosting resources or billing were enabled. Azure is the hosting target; the app has not been published to Sites because the requested Python/PostgreSQL deployment uses a separate Azure architecture.
 
 The frontend server proxies API calls, keeping the backend URL and API token server-side. Hosted mode refuses to start with a short/missing API token. Before public ingress, configure an identity gate on the frontend. The MVP is single-user; a public frontend without authentication would expose its proxy and personal records.
 
@@ -180,7 +180,7 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 ## Roadmap
 
 1. Add and verify Azure identity access, managed secret delivery and a real deployment with a budget alert.
-2. Complete narrow real Gmail authorization/sync validation and verify platform selectors against authenticated visible pages.
+2. Complete human review of real Gmail matching/approval and verify platform selectors against authenticated visible pages.
 3. Add indexed matching candidate retrieval and a host-authenticated recommendation feed when actual usage requires them.
 
 ## Assessment policy
