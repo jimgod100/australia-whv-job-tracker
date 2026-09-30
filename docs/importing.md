@@ -4,6 +4,7 @@ Open **Import & review**. Paste an advertisement, choose a file or save a job UR
 
 ## Supported formats
 
+- **ChatGPT Daily Search JSON:** versioned `whv-recommendations-v1` wrapper with a `jobs` array. Each job requires title/company/location, explicit `date_discovered` and `discovered_by: "chatgpt_daily_job_search"`. This is a draft import, never automatic interest/application or legal eligibility.
 - **URL:** HTTP(S), no embedded credentials or whitespace. The system does not fetch the website. Supply the missing advertisement facts during review.
 - **Text:** explicit `Field: value` lines. Unlabelled prose is preserved without guessing company, title or location. Separate multiple advertisements with `---` on its own line. Conflicting repeated labels are flagged; the first value remains visible until corrected.
 - **CSV:** UTF-8, optional BOM, comma delimiter, quoted/multiline cells. Use Job field names as headers. Aliases include `job_title`/`position`, `employer`/`company_name`, `url`/`job_url`, `posted`, `start`, `closing`, `advertisement`/`job_description`. Duplicate headers (including aliases), malformed quoting and inconsistent column counts are rejected.
@@ -47,7 +48,38 @@ Imported specified-work and March-fit classifications are treated as unverified 
 
 The JSON format is a portable job export, **not a complete database backup**: it does not restore original database IDs, merge relationships, document metadata, import drafts or company-only metadata. Use `pg_dump`/`pg_restore` for full backups. Original snapshots remain accessible even when application restoration is not selected. Foreign exporter fields such as uppercase legacy statuses are not automatically translated.
 
-## Daily attention
+## ChatGPT recommendation contract
+
+Choose **ChatGPT Daily Search JSON**, then paste or upload:
+
+```json
+{
+  "schema_version": "whv-recommendations-v1",
+  "jobs": [
+    {
+      "title": "Vintage Cellar Hand",
+      "company": "Fictional Demo Winery",
+      "location": "Tanunda",
+      "state": "SA",
+      "source": "company career page",
+      "source_url": "https://example.test/careers/fixture",
+      "date_discovered": "2026-09-30",
+      "whv_accepted": null,
+      "specified_work_status": "Unclear / requires verification",
+      "specified_work_reason": "Duties and employer evidence require verification.",
+      "march_2027_suitability": "Unknown",
+      "march_2027_reason": "Start date is not advertised.",
+      "discovered_by": "chatgpt_daily_job_search"
+    }
+  ]
+}
+```
+
+The queue labels the source **ChatGPT Daily Search** and preserves the explicit discovery date. Original source/provenance, eligibility and March claims remain in the original JSON for inspection; unverified assessments are not adopted. Import creates Not reviewed, never Interested/Applied. The full schema is available in the backend `RecommendationBatch` model; it extends validated JobInput fields with explicit provenance/date requirements. A future authenticated feed interface exists, but no public ingestion/feed endpoint or cloud-to-localhost access is enabled.
+
+Gmail and platform application records use the separate [Activity Inbox evidence workflow](application-evidence.md); they are not job recommendation imports.
+
+## Daily attention filters
 
 The Jobs filters include reviewed, previously applied, previously rejected, follow-ups due within seven days (including overdue), and potentially expired advertisements. Imported approvals record review activity without assuming interest or applying automatically.
 

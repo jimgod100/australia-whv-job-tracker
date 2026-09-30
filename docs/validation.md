@@ -144,13 +144,71 @@ README and documentation links use repository-relative paths; all relative file 
 
 The 25 September `npm audit --omit=dev` returned **0 runtime vulnerabilities**. The full audit reported two moderate development dependency entries (`vitest` and `@vitest/mocker`), with a suggested major-version upgrade; no automatic breaking dependency upgrade was made. CI also reports upstream Node-action/deprecation warnings. These warnings did not fail the recorded runs.
 
+## Application Evidence Hub — 30 September 2026
+
+Development continued from `da11d12` on `feature/application-evidence-hub`; main was preserved. All new tests use fictional records and mocked Google responses. No real Gmail account was connected, no email was sent/modified, no job application was submitted, and no cloud resources were deployed.
+
+| Executed check | Actual result |
+| --- | --- |
+| Full backend suite, SQLite + foreign keys | **59 passed** |
+| Full backend suite, real PostgreSQL 16 Docker service | **59 passed in 16.21s**, isolated disposable database |
+| Ruff lint/format and mypy | Passed; 30 application source files checked |
+| Vitest / Testing Library | **17 passed**, four files |
+| ESLint / strict TypeScript / Prettier | Passed |
+| Native production Next.js build | Passed, including Activity Inbox and Gmail callback |
+| Real local `docker compose build` and `up -d --wait` | Passed; frontend/backend/PostgreSQL healthy |
+| Container API health and frontend Gmail-status proxy | Passed; Gmail correctly disabled by default |
+| Alembic inside the application container | `5b2b812423a4 (head)`; no new upgrade operations |
+| Clean PostgreSQL migration and downgrade/upgrade | Passed against the disposable fixture database, without touching the retained app volume |
+| Credential volume permissions | Non-root backend confirmed volume directory writable |
+| Chromium against the production Docker application | **12 passed in 8.0s**; real review → manual match → approve → canonical history/timeline |
+| Platform adapters | Chromium synthetic SEEK/Indeed/Backpacker fixtures, repeat capture and hidden-record exclusion passed; unsupported page rejected |
+| Screenshot inspection | Synthetic evidence-review panel rendered and visually inspected; old curated screenshots retained |
+
+Commands executed:
+
+```sh
+# backend/; TEST_DATABASE_URL targets a separate disposable PostgreSQL container
+python -m pytest -q
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy app
+# Repeat pytest with TEST_DATABASE_URL configured to the fixture PostgreSQL database.
+# Migration checks use DATABASE_URL pointing to that same disposable database.
+alembic upgrade head
+alembic check
+alembic downgrade 1a09a2fe3a73
+alembic upgrade head
+alembic check
+# frontend/
+npm run lint
+npm run typecheck
+npm run format:check
+npm test
+npm run build
+# repository root
+docker compose build
+docker compose up -d --wait --wait-timeout 180
+docker compose ps
+docker compose exec -T backend alembic current
+docker compose exec -T backend alembic check
+# frontend/ with E2E_BASE_URL=http://localhost:3000
+npm run test:e2e
+```
+
+The first isolated database port attempt hit a Windows excluded port range; using an available loopback port resolved it. PostgreSQL tests via `localhost` suffered IPv6 connection fallback delays; the aborted run was not counted as a pass. Re-running via `127.0.0.1` completed the suite. The first Chromium adapter fixtures ran at an origin without Web Crypto and failed; the fixtures were changed to intercepted HTTPS pages, preserving the actual SHA-256 algorithm and assertions. The full rerun passed.
+
+New coverage includes idempotent Gmail/platform imports, conservative outgoing/incoming proposals, explicit/unknown interview dates, unrelated negative wording, manual and ambiguous matching, stale approvals, batch rollback/safety, historical dates, immutable history, payload/HTML/URL validation, server-only encrypted tokens, OAuth browser binding/one-time state, refresh after storage restart, incremental pagination, disconnect evidence retention, recommendation provenance/evidence rules and incomplete email-derived drafts.
+
+Remote feature-branch CI and PR publication will be recorded after their actual execution. Real Gmail OAuth remains **unverified and credential-dependent**; synthetic CI success does not verify Google consent, live snippets or token persistence with a real account. Live platform markup also remains unverified.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
 - JSON export preserves job/application/source content but does not restore database identities, merge relationships, company-only/document metadata or import drafts. Use PostgreSQL backups for full recovery.
 - Matching is designed for personal datasets; batch review scans existing jobs per advertisement. Maximum 100 records per batch. Cross-batch approvals are not globally serialized; SQLite has weaker concurrency guarantees than PostgreSQL.
-- Calendar flags use the API server date; expiry does not verify a live advertisement. No actual email account, scraper, feed scheduler or legal-rules engine is integrated.
+- Calendar flags use the API server date; expiry does not verify a live advertisement. Gmail adapter implementation is fixture-tested but no actual email account has been authorized. There is no scraper, feed scheduler or legal-rules engine.
 - Two upstream backend test deprecation warnings remain (Starlette/httpx transport and AnyIO alias). Playwright's NO_COLOR/FORCE_COLOR warning does not affect tests.
 - Azure authentication, telemetry instrumentation and live monitoring remain future work. The original optional WebMCP tool is only verified through its mocked registry test.
 

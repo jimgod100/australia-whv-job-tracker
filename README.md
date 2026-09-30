@@ -10,6 +10,11 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 ## Features
 
+- Activity Inbox for external application proposals, manual matching, explicit approval/dismissal and safe batch review.
+- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. **Real mailbox authorization is not yet verified.**
+- Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Live authenticated site markup is not yet verified.
+- Versioned ChatGPT Daily Search JSON ingestion through Import & review.
+- Job evidence timeline linking approved external records to immutable canonical application events.
 - Persistent import review queue for URLs, pasted/multiple advertisements, CSV and JSON job exports.
 - Conservative extraction, editable drafts, missing/conflicting fact warnings and atomic batch approval.
 - Duplicate-aware import or evidence attachment, with previous application/rejection context.
@@ -27,10 +32,19 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 [Import formats, examples and review guide](docs/importing.md). Job exports retain original information; they are not full database backups.
 
+**External source ≠ canonical state.** Emails, platform statuses and recommendations are proposals. Read [application evidence and approval](docs/application-evidence.md), [Gmail setup/privacy](docs/gmail-integration.md) and [visible platform capture](docs/platform-import.md). No automatic applications, email sending or mailbox mutation is implemented. Keep this personal application on loopback until real hosted user authentication is added.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
+  Gmail[Gmail Sent / Inbox] --> Queue[External evidence / import queue]
+  Platforms[Visible platform capture] --> Queue
+  GPT[ChatGPT Daily Search] --> Queue
+  Queue --> Match[Deterministic matching]
+  Match --> Review[Human review]
+  Review --> State[Job + Application]
+  State --> Events[Immutable application events]
   Web[Next.js / React] --> Proxy[Same-origin API proxy]
   Proxy --> API[FastAPI]
   API --> Services[Domain services]
@@ -56,6 +70,8 @@ docker compose up --build
 ```
 
 On Windows PowerShell, use `Copy-Item .env.example .env`. Open `http://localhost:3000`. The API container applies migrations before starting; health checks hold the frontend until the API is ready. Containers run as non-root except the official database image. Data lives in `postgres_data`.
+
+Gmail is disabled by default. Optional encrypted credentials/sync state use the separate `gmail_credentials` volume. Neither volume should be deleted during normal restarts. See [Gmail integration](docs/gmail-integration.md) before supplying OAuth configuration.
 
 Optional demo data:
 
@@ -129,7 +145,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-Verified locally and in GitHub Actions: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows**. Production Docker Compose execution passed on both Windows/WSL2 and the GitHub Linux runner, including all three health checks, migrations, seed idempotency and retained data after restart/recreation/down-up. Lint, type checks, formatting, production build and Terraform validation passed. See the validation report for dated commands and results; Azure deployment has not been attempted.
+The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends local verification to **59 backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests** against local Docker, plus lint, types, migrations and production builds. See [actual results and remote run status](docs/validation.md). Google OAuth/mailbox access and live authenticated platform markup remain separate, unverified boundaries. Azure deployment has not been attempted.
 
 ## GitHub readiness
 
@@ -159,11 +175,13 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 
 [Import review](docs/screenshots/import-review.png) · [Job list](docs/screenshots/jobs-desktop.png) · [Job detail and application](docs/screenshots/job-detail-desktop.png) · [Mobile dashboard](docs/screenshots/dashboard-mobile.png)
 
+![External evidence review using a synthetic Gmail fixture](docs/screenshots/activity-evidence.png)
+
 ## Roadmap
 
 1. Add and verify Azure identity access, managed secret delivery and a real deployment with a budget alert.
-2. Add reviewed, idempotent email status proposals and approved employer-feed adapters.
-3. Extend evidence review with attachment metadata and PostgreSQL trigram duplicate candidate retrieval.
+2. Complete narrow real Gmail authorization/sync validation and verify platform selectors against authenticated visible pages.
+3. Add indexed matching candidate retrieval and a host-authenticated recommendation feed when actual usage requires them.
 
 ## Assessment policy
 
