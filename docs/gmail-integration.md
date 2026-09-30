@@ -31,6 +31,8 @@ Only metadata and a short Gmail snippet are retained: mailbox-namespaced message
 
 Sent messages propose Applied/Email with the sent date when application wording is present. Replies and forwards require explicit application intent in their excerpt rather than inheriting an application subject. Resume/cover metadata requires exactly one existing DocumentVersion matching the attachment filename. Incoming classifications require explicit application-related rejection/interview/offer/confirmation language. Generic negative words do not imply rejection. Only a labelled ISO interview date is parsed; incomplete snippets stay uncertain.
 
+Gmail profile identity is retained in encrypted credential storage to construct mailbox-aware links when several Google accounts are signed into the browser. New captured links include the mailbox selector. For older evidence, the API returns a separate `resolved_source_url` only when its mailbox namespace matches the connected account; the original captured URL remains unchanged. After disconnection, older `/u/0` links can require manually switching the browser mailbox. Provider URLs contain addresses/message identifiers and are private evidence, not public documentation links.
+
 ## Disconnect and controlled verification
 
 Disconnect attempts Google token revocation, always removes local credentials, and retains evidence/history. If revocation cannot be confirmed, remove app access in Google account settings. OAuth testing-mode refresh tokens may expire under Google policy; reconnect when required.

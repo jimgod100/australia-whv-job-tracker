@@ -10,6 +10,7 @@ export type ExternalEvent = {
   source_type: string;
   direction: string;
   source_url: string | null;
+  resolved_source_url?: string | null;
   sender: string | null;
   recipients: string[];
   subject: string;

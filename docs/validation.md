@@ -150,9 +150,9 @@ Development continued from `da11d12` on `feature/application-evidence-hub`; main
 
 | Executed check | Actual result |
 | --- | --- |
-| Full backend suite, SQLite + foreign keys | **60 passed** |
-| Full backend suite, real PostgreSQL 16 Docker service | **60 passed in 16.28s**, isolated disposable database |
-| Ruff lint/format and mypy | Passed; 30 application source files checked |
+| Full backend suite, SQLite + foreign keys | **61 passed in 2.16s** after the multi-account fix |
+| Full backend suite, real PostgreSQL 16 Docker service | **61 passed in 16.32s**, isolated disposable database |
+| Ruff lint/format and mypy | Passed; 31 application source files checked |
 | Vitest / Testing Library | **17 passed**, four files |
 | ESLint / strict TypeScript / Prettier | Passed |
 | Native production Next.js build | Passed, including Activity Inbox and Gmail callback |
@@ -217,6 +217,8 @@ The controlled range was 14–22 September 2026, further narrowed with separate 
 For a real refresh check, only the encrypted local access-expiry timestamp was set to zero (credentials retained), then `docker compose restart backend` and `docker compose up -d --wait` were executed. The subsequent identical Sent query succeeded, examined **9 messages**, created **0 records**, and the stored expiry advanced beyond the current time, confirming an actual Google refresh-token exchange after restart. The real 21 records remained present and unapproved; credential file/directory modes were 0600/0700. No email was sent, labelled, archived, modified or deleted.
 
 Real manual matching/approval and the resulting canonical ApplicationEvent remain pending the user's specific job confirmation. Their fixture/E2E paths passed, but that is not a claim of completed real approval. Live authenticated platform markup remains unverified. The application volume now contains private mailbox evidence: do not run the destructive-table test fixtures, Compose smoke helper or demo browser workflows against this personal stack. Use a separate disposable stack/database for future tests.
+
+Real verification exposed a multi-account browser issue in the original `/u/0` evidence link. A subsequent fix adds mailbox-aware capture/presentation links while preserving immutable captured URLs and provider IDs. All 21 older records received correct active-mailbox display links without database rewrites or new records. A real Chrome navigation confirmed the mailbox selector opened the intended second signed-in account. The fix adds a backend regression test and strengthens the timeline UI assertion; the SQLite suite passed **61 tests in 2.16s**, frontend **17 tests**, lint/type/format checks, and production Docker rebuild passed. The isolated PostgreSQL suite also passed **61 tests in 16.32s**. Quality #8 passed all four jobs on the preceding documentation commit `dbb13cb`; the link fix has a separate remote run.
 
 ## Remaining limitations
 

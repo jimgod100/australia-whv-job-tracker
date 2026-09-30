@@ -95,6 +95,7 @@ def test_sync_sent_inbox_and_repeated_import(
             "tokens": {"access_token": "fixture-access", "refresh_token": "fixture-refresh"},
             "expires": time.time() + 3600,
             "account": "fixture-account",
+            "account_email": "fixture@example.test",
         }
     )
     requests = []
@@ -161,3 +162,27 @@ def test_disabled_and_redacted_errors(client: TestClient, monkeypatch: pytest.Mo
     monkeypatch.setattr(settings, "gmail_enabled", False)
     assert client.get("/gmail/status").json()["connected"] is False
     assert client.post("/gmail/oauth/start").status_code == 503
+
+
+def test_mailbox_links_preserve_original_evidence(
+    client: TestClient, configured: GmailStorage
+) -> None:
+    from app.services.gmail_links import message_url
+
+    configured.save({"account": "fixture-account", "account_email": "fixture@example.test"})
+    original = "https://mail.google.com/mail/u/0/#all/sent1"
+    payload = gmail_adapter.message_event(message("sent1", True, "Application"), "fixture-account")
+    captured = client.post(
+        "/activity/import", json={"events": [payload.model_dump(mode="json")]}
+    ).json()["items"][0]
+    assert captured["source_url"] == original
+    assert captured["resolved_source_url"] == message_url("sent1", "fixture@example.test")
+    assert parse_qs(urlsplit(captured["resolved_source_url"]).query)["authuser"] == [
+        "fixture@example.test"
+    ]
+    # A different active account must not redirect evidence to its mailbox.
+    configured.save({"account": "other-account", "account_email": "other@example.test"})
+    assert client.get("/activity").json()["items"][0]["resolved_source_url"] == original
+    # Disconnect preserves captured evidence and leaves its original link usable.
+    configured.path.unlink()
+    assert client.get("/activity").json()["items"][0]["source_url"] == original

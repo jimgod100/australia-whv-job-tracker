@@ -137,6 +137,8 @@ describe("External evidence review", () => {
           review_status: "approved",
           reviewed_at: "2026-09-30T09:00:00Z",
           resulting_application_event_id: "history-fixture",
+          resolved_source_url:
+            "https://mail.google.com/mail/?authuser=fixture%40example.test#all/fixture-message",
         },
       ],
     });
@@ -148,6 +150,10 @@ describe("External evidence review", () => {
     expect(
       screen.getByText("Canonical history event: history-fixture"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open evidence" })).toHaveAttribute(
+      "href",
+      "https://mail.google.com/mail/?authuser=fixture%40example.test#all/fixture-message",
+    );
   });
   it("loads activity and exposes the matching queue", async () => {
     vi.mocked(api).mockImplementation(async (path) =>

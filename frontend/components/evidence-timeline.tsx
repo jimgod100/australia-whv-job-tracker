@@ -70,7 +70,9 @@ export function EvidenceTimeline({ jobId }: { jobId: string }) {
                 </p>
               )}
               {event.source_url && (
-                <ExternalLink href={event.source_url}>
+                <ExternalLink
+                  href={event.resolved_source_url ?? event.source_url}
+                >
                   Open evidence
                 </ExternalLink>
               )}

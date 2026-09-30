@@ -107,7 +107,7 @@ export function EvidenceReview({
         </p>
       )}
       {event.source_url && (
-        <ExternalLink href={event.source_url}>
+        <ExternalLink href={event.resolved_source_url ?? event.source_url}>
           {event.provider === "gmail" ? "Open email" : "Open source"}
         </ExternalLink>
       )}

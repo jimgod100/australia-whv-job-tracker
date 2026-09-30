@@ -11,6 +11,7 @@ from app.schemas import ApplicationInput
 from app.serialization import record
 from app.services.evidence_matching import match_event
 from app.services.evidence_proposals import propose
+from app.services.gmail_links import display_url
 
 APP_FIELDS = set(ApplicationInput.model_fields)
 EVIDENCE_FIELDS = APP_FIELDS - {"status", "notes", "follow_up_date"}
@@ -197,6 +198,7 @@ def event_record(db: Session, event: ExternalApplicationEvent) -> dict:
     )
     return {
         **record(event),
+        "resolved_source_url": display_url(event),
         "batch_approvable": batch_safe(db, event),
         "approved_status": history.status if history else None,
         "job": {

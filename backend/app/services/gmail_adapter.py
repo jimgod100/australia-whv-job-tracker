@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.evidence_schemas import ExternalEventInput
 from app.services.application_evidence import stage_event
+from app.services.gmail_links import message_url
 from app.services.gmail_storage import GmailStorage
 
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
@@ -120,6 +121,7 @@ def finish_oauth(storage: GmailStorage, code: str, state: str, browser_nonce: st
             "tokens": token,
             "expires": time.time() + int(token.get("expires_in", 3600)),
             "account": account,
+            "account_email": profile["emailAddress"].casefold(),
         }
     )
     storage.save(value)
@@ -153,7 +155,7 @@ def attachment_names(payload: dict) -> list[str]:
     return names[:20]
 
 
-def message_event(message: dict, account: str) -> ExternalEventInput:
+def message_event(message: dict, account: str, account_email: str = "") -> ExternalEventInput:
     payload = message.get("payload", {})
     headers = {header["name"].casefold(): header["value"] for header in payload.get("headers", [])}
     identifier = str(message["id"])
@@ -163,7 +165,7 @@ def message_event(message: dict, account: str) -> ExternalEventInput:
         provider_event_id=f"{account}:{identifier}",
         provider_thread_id=f"{account}:{message['threadId']}",
         direction="outgoing" if "SENT" in message.get("labelIds", []) else "incoming",
-        source_url=f"https://mail.google.com/mail/u/0/#all/{identifier}",
+        source_url=message_url(identifier, account_email),
         sender=headers.get("from", "")[:500],
         recipients=[address[:500] for _, address in getaddresses([headers.get("to", "")])][:20],
         subject=headers.get("subject", "")[:500],
@@ -201,6 +203,12 @@ def sync_page(db: Session, storage: GmailStorage, since: date | None, query: str
     if pending.get("page_token"):
         parameters["pageToken"] = pending["page_token"]
     listing = google_request("GET", f"{API_URL}/messages", headers=headers, params=parameters)
+    if listing.get("messages") and not value.get("account_email"):
+        profile = google_request("GET", f"{API_URL}/profile", headers=headers)
+        address = profile["emailAddress"].casefold()
+        if hashlib.sha256(address.encode()).hexdigest()[:20] != value["account"]:
+            raise HTTPException(409, "Connected mailbox does not match stored evidence identity")
+        value["account_email"] = address
     created = 0
     for message in listing.get("messages", []):
         identifier = str(message["id"])
@@ -216,7 +224,9 @@ def sync_page(db: Session, storage: GmailStorage, since: date | None, query: str
             },
         )
         # MIME body data and attachment bytes are excluded by the field mask.
-        _, is_new = stage_event(db, message_event(details, value["account"]))
+        _, is_new = stage_event(
+            db, message_event(details, value["account"], value.get("account_email", ""))
+        )
         created += int(is_new)
     db.commit()  # Persist evidence before advancing the cursor; retries remain idempotent.
     next_page = listing.get("nextPageToken")
