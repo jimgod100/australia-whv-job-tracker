@@ -1,6 +1,8 @@
 # Application evidence and review
 
-External sources provide **evidence and proposals**, not canonical application state. Only a human approval changes an Application. Neither synchronization nor platform capture applies, rejects or accepts a job automatically.
+External sources provide **evidence and proposals**, not canonical application state. An explicit approval decision changes an Application. The owner can review directly or expressly delegate evidence review, company/role selection and approval to an agent without confirming every record again. Neither ordinary synchronization nor platform capture applies, rejects or accepts a job automatically.
+
+On 30 September 2026 the owner explicitly delegated real Sent-email selection and approval. Seven clear historical applications were approved through the existing API, with that authorization noted in each local Job. This delegation does not fabricate missing advertisement facts or convert form requests, follow-up replies or unrelated notifications into applications. Revision/snapshot validation and immutable evidence/history still apply.
 
 ## Persistent records
 

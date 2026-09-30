@@ -33,7 +33,9 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
     ).all():
         reasons: list[str] = []
         strong = False
-        urls = {canonical_url(job.source_url)} | {source.canonical_url for source in job.sources}
+        urls = {canonical_url(job.source_url)} | {
+            canonical_url(source.url) for source in job.sources
+        }
         if event.source_url and canonical_url(event.source_url) in urls:
             reasons.append("Exact canonical source URL")
             strong = True

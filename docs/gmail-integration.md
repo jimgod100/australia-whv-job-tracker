@@ -1,6 +1,6 @@
 # Local Gmail integration
 
-**Real Gmail OAuth and bounded Sent/Inbox synchronization were verified locally on 30 September 2026.** Repeat sync created no duplicates and real refresh succeeded after backend restart. The real canonical-approval check remains pending human matching/approval; see [the validation report](validation.md). Automated tests still use synthetic Google responses and never connect to a mailbox. Gmail is disabled by default for a fresh installation. Configure and authorize it only after reviewing this boundary.
+**Real Gmail OAuth and bounded Sent/Inbox synchronization were verified locally on 30 September 2026.** Repeat sync created no duplicates and real refresh succeeded after backend restart. Seven real outgoing applications were matched and approved under explicit user delegation; canonical ApplicationEvents, timeline provenance and persistence were checked. See [the validation report](validation.md). Automated tests still use synthetic Google responses and never connect to a mailbox. Gmail is disabled by default for a fresh installation. Configure and authorize it only after reviewing this boundary.
 
 ## Permissions and Google setup
 
