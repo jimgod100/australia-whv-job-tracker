@@ -65,6 +65,7 @@ describe("External evidence review", () => {
       revision: 1,
       status: "Applied",
       fields: event.proposed_fields,
+      review_actor: "user",
     });
   });
   it("dismisses evidence without submitting application changes", async () => {
@@ -136,6 +137,7 @@ describe("External evidence review", () => {
           ...event,
           review_status: "approved",
           reviewed_at: "2026-09-30T09:00:00Z",
+          review_actor: "user",
           resulting_application_event_id: "history-fixture",
           resolved_source_url:
             "https://mail.google.com/mail/?authuser=fixture%40example.test#all/fixture-message",
@@ -176,4 +178,33 @@ describe("External evidence review", () => {
       ),
     );
   });
+});
+
+it.each([
+  ["delegated_agent", "Delegated agent"],
+  ["legacy_unknown", "Reviewer unknown (legacy)"],
+] as const)("renders %s without claiming a personal click", (actor, label) => {
+  render(
+    <EvidenceReview
+      event={{
+        ...event,
+        review_status: "approved",
+        reviewed_at: "2026-09-30T09:00:00Z",
+        review_actor: actor,
+        review_note: "Fictional authorization context",
+      }}
+      onSaved={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByText(
+      (_, element) =>
+        element?.tagName === "P" &&
+        element.textContent?.startsWith(label) === true,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Review note: Fictional authorization context"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/User approved/)).not.toBeInTheDocument();
 });

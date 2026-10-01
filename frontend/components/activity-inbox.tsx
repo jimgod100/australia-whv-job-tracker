@@ -163,6 +163,7 @@ export function ActivityInbox() {
                           revision: event.revision,
                           status: event.proposed_status,
                           fields: event.proposed_fields,
+                          review_actor: "user",
                         },
                       ]),
                     ),

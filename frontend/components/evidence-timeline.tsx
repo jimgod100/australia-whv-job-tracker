@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, dateLabel } from "@/lib/api";
 import type { EvidenceTimelineData } from "@/lib/evidence-types";
+import { reviewActorLabel } from "@/lib/evidence-types";
 import { Badge, ErrorMessage, ExternalLink } from "./ui";
 
 export function EvidenceTimeline({ jobId }: { jobId: string }) {
@@ -56,9 +57,13 @@ export function EvidenceTimeline({ jobId }: { jobId: string }) {
               )}
               {event.reviewed_at && (
                 <p>
-                  User {event.review_status} {dateLabel(event.reviewed_at)}
+                  {event.review_status === "approved"
+                    ? reviewActorLabel(event.review_actor)
+                    : "Evidence"}{" "}
+                  {event.review_status} {dateLabel(event.reviewed_at)}
                 </p>
               )}
+              {event.review_note && <p>Review note: {event.review_note}</p>}
               <p>Provider event ID: {event.provider_event_id}</p>
               {event.provider_thread_id && (
                 <p>Thread ID: {event.provider_thread_id}</p>

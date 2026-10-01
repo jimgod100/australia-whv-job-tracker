@@ -4,6 +4,7 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -224,6 +225,8 @@ class ExternalApplicationEvent(Base):
     candidate_job_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
     review_status: Mapped[str] = mapped_column(String(20), default="needs_match", index=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_actor: Mapped[str | None] = mapped_column(String(20))
+    review_note: Mapped[str | None] = mapped_column(String(1000))
     resulting_application_event_id: Mapped[str | None] = mapped_column(
         ForeignKey("application_events.id")
     )
@@ -231,4 +234,10 @@ class ExternalApplicationEvent(Base):
     application_snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
     draft_import_batch_id: Mapped[str | None] = mapped_column(ForeignKey("import_batches.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    __table_args__ = (UniqueConstraint("provider", "provider_event_id"),)
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_event_id"),
+        CheckConstraint(
+            "review_actor IS NULL OR review_actor IN ('user', 'delegated_agent')",
+            name="ck_external_review_actor",
+        ),
+    )

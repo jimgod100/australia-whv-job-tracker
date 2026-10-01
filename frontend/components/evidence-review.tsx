@@ -6,6 +6,7 @@ import { dateLabel, post } from "@/lib/api";
 import { statuses } from "@/lib/types";
 import type { Job, JobPage } from "@/lib/types";
 import type { ExternalEvent } from "@/lib/evidence-types";
+import { reviewActorLabel } from "@/lib/evidence-types";
 import { api } from "@/lib/api";
 import { Badge, ErrorMessage, ExternalLink } from "./ui";
 import { Field } from "./fields";
@@ -120,10 +121,14 @@ export function EvidenceReview({
       )}
       {event.reviewed_at && (
         <p>
-          User {event.review_status} on {dateLabel(event.reviewed_at)}. Provider
-          ID: {event.provider_event_id}
+          {event.review_status === "approved"
+            ? reviewActorLabel(event.review_actor)
+            : "Evidence"}{" "}
+          {event.review_status} on {dateLabel(event.reviewed_at)}. Provider ID:{" "}
+          {event.provider_event_id}
         </p>
       )}
+      {event.review_note && <p>Review note: {event.review_note}</p>}
       {error && <ErrorMessage message={error} />}
       {!reviewed && (
         <>
@@ -224,6 +229,7 @@ export function EvidenceReview({
                     revision: event.revision,
                     status,
                     fields,
+                    review_actor: "user",
                   })
                 }
               >

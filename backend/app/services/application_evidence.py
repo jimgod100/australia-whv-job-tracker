@@ -92,7 +92,7 @@ def match_manually(db: Session, event: ExternalApplicationEvent, job_id: str) ->
     event.matched_job_id = job.id
     event.matched_application_id = job.application.id
     event.match_confidence = "Manual"
-    event.match_reasons = ["Job selected by user; source evidence retained"]
+    event.match_reasons = ["Job explicitly selected; source evidence retained"]
     event.review_status = "needs_review" if event.source_type == "uncertain" else "pending"
     capture_snapshot(db, event)
     event.revision += 1
@@ -150,13 +150,21 @@ def approve_event(db: Session, event: ExternalApplicationEvent, decision: Approv
             and getattr(validated, field) < app.created_at.date()
             for field in decision.fields
         ),
-        "description": "External evidence approved by user; original application history retained",
+        "review_actor": decision.review_actor,
+        "review_note": decision.review_note,
+        "description": (
+            "External evidence approved by delegated agent under explicit user authorization."
+            if decision.review_actor == "delegated_agent"
+            else "External evidence approved by user."
+        ),
     }
     history = ApplicationEvent(application_id=app.id, status=app.status, changes=changes)
     db.add(history)
     db.flush()
     event.review_status = "approved"
     event.reviewed_at = reviewed
+    event.review_actor = decision.review_actor
+    event.review_note = decision.review_note
     event.resulting_application_event_id = history.id
     event.revision += 1
 
@@ -198,6 +206,8 @@ def event_record(db: Session, event: ExternalApplicationEvent) -> dict:
     )
     return {
         **record(event),
+        "review_actor": event.review_actor
+        or ("legacy_unknown" if event.review_status == "approved" else None),
         "resolved_source_url": display_url(event),
         "batch_approvable": batch_safe(db, event),
         "approved_status": history.status if history else None,

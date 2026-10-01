@@ -25,6 +25,8 @@ export type ExternalEvent = {
   candidate_job_ids: string[];
   review_status: string;
   reviewed_at: string | null;
+  review_actor?: "user" | "delegated_agent" | "legacy_unknown" | null;
+  review_note?: string | null;
   resulting_application_event_id: string | null;
   job: {
     id: string;
@@ -33,6 +35,11 @@ export type ExternalEvent = {
     current_status: Application["status"];
   } | null;
 };
+export function reviewActorLabel(actor: ExternalEvent["review_actor"]): string {
+  if (actor === "user") return "User";
+  if (actor === "delegated_agent") return "Delegated agent";
+  return "Reviewer unknown (legacy)";
+}
 export type ActivityPage = {
   items: ExternalEvent[];
   total: number;

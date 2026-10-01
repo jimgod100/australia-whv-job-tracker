@@ -5,7 +5,7 @@ from email.utils import parseaddr
 from html.parser import HTMLParser
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.domain import Status
 from app.schemas import InputModel, safe_url
@@ -141,6 +141,18 @@ class ApprovalDecision(ReviewDecision):
     # Explicit status is required: reviewing a proposal is not implicit acceptance.
     status: Status
     fields: dict[str, str | None] = Field(default_factory=dict, max_length=10)
+    review_actor: Literal["user", "delegated_agent"] = "user"
+    review_note: str | None = Field(default=None, max_length=1000)
+
+    _plain_note = field_validator("review_note")(
+        lambda value: plain_text(value) if value else value
+    )
+
+    @model_validator(mode="after")
+    def delegation_context(self) -> "ApprovalDecision":
+        if self.review_actor == "delegated_agent" and not self.review_note:
+            raise ValueError("Delegated-agent approval requires an explicit authorization note")
+        return self
 
 
 class BatchApproval(InputModel):
