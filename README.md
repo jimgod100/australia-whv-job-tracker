@@ -11,8 +11,8 @@ Working Holiday job searches span job boards, copied social posts and employer p
 ## Features
 
 - Activity Inbox for external application proposals, manual matching, explicit approval/dismissal and safe batch review.
-- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. Real OAuth, a narrow Sent/Inbox sync, duplicate protection and refresh after restart have been verified locally; see the validation report for the remaining approval boundary.
-- Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Live authenticated site markup is not yet verified.
+- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. Real OAuth, a narrow Sent/Inbox sync, duplicate protection, refresh after restart and seven delegated approvals have been verified locally; see the validation report for the verification boundaries.
+- Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Authenticated SEEK/Indeed visible DOM and local adapter replay have been verified; live extension-popup operation and authenticated Backpacker history remain unverified.
 - Versioned ChatGPT Daily Search JSON ingestion through Import & review.
 - Job evidence timeline linking approved external records to immutable canonical application events.
 - Persistent import review queue for URLs, pasted/multiple advertisements, CSV and JSON job exports.
