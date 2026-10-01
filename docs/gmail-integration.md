@@ -17,7 +17,7 @@ The callback is restricted to the local application. A random ten-minute, one-ti
 
 Tokens, OAuth state and sync cursor are encrypted in `/home/tracker/.local/share/whv/gmail.enc`, in the `gmail_credentials` named volume. The key is supplied separately through backend environment variables. The backend runs as a non-root user; Linux credential files use mode 0600 and private directories. For a native Windows backend, set `GMAIL_STORAGE_PATH` to a private directory outside the repository, protected by your Windows account ACL. Encryption is not a substitute for restricting access to your `.env` and Docker host.
 
-Keep the key stable across restarts. Back up it securely if retaining refresh credentials. Do not commit credential exports, `.enc`, `.env`, client secret files or real mailbox fixtures. A lock serializes connection/sync/disconnection across workers. After an abrupt process termination, a stale `.enc.lock` can require removal **only after confirming no Gmail operation is running**; never remove the encrypted credential file to clear a lock.
+Keep the key stable across restarts. Back up it securely if retaining refresh credentials. Do not commit credential exports, `.enc`, `.env`, client secret files or real mailbox fixtures. A lock serializes connection/sync/disconnection across workers. The operation lock now recovers after process termination automatically; never remove the encrypted credential file or an active lock inode to clear contention.
 
 ## Bounded synchronization
 
@@ -38,3 +38,15 @@ Gmail profile identity is retained in encrypted credential storage to construct 
 Disconnect attempts Google token revocation, always removes local credentials, and retains evidence/history. If revocation cannot be confirmed, remove app access in Google account settings. OAuth testing-mode refresh tokens may expire under Google policy; reconnect when required.
 
 For real verification, use a narrow date/query range; check one relevant Sent and Inbox message, synchronize again to confirm zero duplicate creations, match and manually approve a chosen proposal, inspect its immutable event, restart the app and verify refresh/reconnect. Do not send or mutate emails. Record actual results separately from fixture CI. No real credentials or personal excerpts belong in `docs/validation.md`.
+
+## Operation locks and crash recovery (2 October 2026)
+
+`gmail.enc.lock` is a stable, private inode, protected by a nonblocking OS-owned lock: `flock(LOCK_EX | LOCK_NB)` on Linux/Docker, or `msvcrt.locking(LK_NBLCK)` on a byte outside the diagnostic JSON on native Windows. JSON records version, PID, hostname and UTC acquisition time while an operation holds ownership. Only one process can acquire ownership; another Connect/Sync/Disconnect receives 409 without touching credentials. Unexpected lock I/O errors return a bounded 503.
+
+The kernel, not PID guesses or timestamps, determines whether ownership remains active. Abrupt termination/container restart releases ownership automatically. The next operation safely replaces leftover or malformed metadata only after acquiring the OS lock. Even malformed metadata cannot override a still-active owner. No arbitrary timeout expires a legitimately long operation, no process is killed, and no lock file is blindly deleted.
+
+Normal/exception cleanup truncates metadata while still owning the lock and closes the descriptor. An empty lock file deliberately remains: unlinking it can split concurrent callers across different inodes. Thus cleanup means clearing metadata and releasing ownership, not removing the pathname. Windows locks a high-offset byte so diagnostic JSON remains readable; Linux files retain 0600 inside a 0700 credential directory.
+
+Stop every old-version worker before deploying this lock-protocol change: the earlier create-exclusive lock does not participate in the new advisory protocol. Compose recreation stops the old backend first. Supported storage is a local Windows filesystem or the local Docker named volume; distributed/network filesystems need a different coordination design and are not claimed supported.
+
+Local Windows subprocess and actual Linux-container tests passed acquire/release, concurrent 409, malformed inactive metadata, malformed active metadata, exception cleanup, abrupt `os._exit` crash and new-storage/backend-process recovery. Real encrypted credentials survived backend recreation; an actual Google read-only profile request and expired-token refresh succeeded on 2 October. No mailbox messages or canonical application records were changed. OAuth connect/nonce/state/idempotency behavior is additionally tested with synthetic Google responses; the earlier real Sent/Inbox sync results remain dated separately in validation.md.

@@ -41,7 +41,7 @@ Backfill accepts explicit older dates. A new ApplicationEvent records field diff
 | `POST /activity/{id}/match` | User-selected job and refreshed application snapshot |
 | `POST /activity/{id}/draft` | Idempotent incomplete job draft; no canonical job creation |
 | `POST /activity/{id}/approve` | Explicit status + fields, immutable history append |
-| `POST /activity/{id}/dismiss` | Retained evidence with review provenance |
+| `POST /activity/{id}/dismiss` | Retained evidence with review timestamp/revision |
 | `POST /activity/approve-batch` | Atomic explicit decisions, maximum 50 |
 | `GET /jobs/{id}/timeline` | Canonical application history, discovery, sources and external evidence |
 
@@ -50,3 +50,19 @@ All routes use the existing backend authentication boundary. The default persona
 ## Data boundaries
 
 External payloads cannot supply arbitrary Application fields, SQL instructions or legal eligibility. Approval accepts only bounded application dates, method and document metadata. Email/page content is plain text, never rendered as HTML or passed to an instruction-following model. Metadata keys are explicitly allowlisted. Import/evidence exports contain personal data; keep them private. Full database backups remain the recovery mechanism; the older job-only export does not back up the evidence queue or Gmail credentials.
+
+## Approval actor provenance (2 October 2026)
+
+Revision `a812c4e7b901` adds nullable `review_actor` (20 characters) and `review_note` (1,000 characters). A database CHECK and request Literal restrict new approval actors to `user` and `delegated_agent`. Browser approvals explicitly send `user`; delegated approvals must supply a nonblank, inert authorization note. Single and batch decisions use the same validated schema. New immutable ApplicationEvent evidence metadata includes both fields and an actor-specific description.
+
+Example delegated approval request (fictional context):
+
+```json
+{"revision":1,"status":"Applied","fields":{},"review_actor":"delegated_agent","review_note":"Owner explicitly delegated review of this fictional evidence."}
+```
+
+This bounded field declares execution provenance within the existing trusted single-user API boundary; it is not cryptographic identity or proof that authorization occurred. It does not provide a public impersonation-resistant identity system. Legacy clients that omit actor retain the existing direct-user default; automation must send `delegated_agent` explicitly.
+
+The migration never assigns a human actor to old approvals. NULL remains NULL in storage and approved API projections show `legacy_unknown`. The UI says **Reviewer unknown (legacy)**. Old ApplicationEvents, including their original wording, remain unchanged; their historical description alone must not be taken as proof of a personal button click. The seven previously delegated real approvals remain intact with unknown structured legacy provenance. New approvals record the actual declared actor prospectively.
+
+Dismissals retain their existing review timestamp and revision; the new actor fields describe approvals, not a retroactive actor claim for every action. Automated provenance and migration tests use fictional records and disposable databases only.

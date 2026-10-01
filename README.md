@@ -145,7 +145,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends verification to backend tests on SQLite and real PostgreSQL 16, 17 frontend tests and 12 Chromium tests against Docker, plus lint, types, migrations and production builds. See [actual counts and remote run status](docs/validation.md). Real Gmail OAuth, narrow Sent/Inbox synchronization, repeated imports and refresh after restart passed separately from CI fixtures. Seven real Sent applications were subsequently matched and approved under explicit user delegation; their canonical history/timeline and persistence were verified. Live authenticated platform markup remains unverified. Azure deployment has not been attempted.
+The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends verification to backend tests on SQLite and real PostgreSQL 16, 19 frontend tests and 15 Chromium tests against Docker, plus lint, types, migrations and production builds. See [actual counts and remote run status](docs/validation.md). Real Gmail OAuth, narrow Sent/Inbox synchronization, repeated imports and refresh after restart passed separately from CI fixtures. Seven real Sent applications were subsequently matched and approved under explicit user delegation; their canonical history/timeline and persistence were verified. Authenticated SEEK (four records) and Indeed (two records) DOM was inspected and replayed through the adapters into an isolated Activity Inbox; extension-popup operation remains unverified. Backpacker had no authenticated session. See [the exact live versus fixture boundary](docs/platform-import.md). Azure deployment has not been attempted.
 
 ## GitHub readiness
 
@@ -180,9 +180,17 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 ## Roadmap
 
 1. Add and verify Azure identity access, managed secret delivery and a real deployment with a budget alert.
-2. Complete human review of real Gmail matching/approval and verify platform selectors against authenticated visible pages.
+2. Review the remaining ambiguous Gmail evidence and complete live extension-popup verification where account access permits.
 3. Add indexed matching candidate retrieval and a host-authenticated recommendation feed when actual usage requires them.
 
 ## Assessment policy
 
 Specified-work status is a user assessment, not a government determination. Confirmation requires recorded evidence, postcode, visa subclass and review date, but the app cannot verify whether that evidence is correct. Read the official [subclass 417 guidance](https://immi.homeaffairs.gov.au/what-we-do/whm-program/specified-work-conditions/specified-work-417) or [subclass 462 guidance](https://immi.homeaffairs.gov.au/what-we-do/whm-program/specified-work-conditions/specified-work-462) applicable to your visa. The app does not infer eligibility from regional status or calculate qualifying days. March suitability and priority remain transparent manual judgments.
+
+## Evidence integrity and verification safety
+
+Approvals record a bounded direct-user or delegated-agent actor and authorization context in evidence and immutable application history. Earlier approvals remain **legacy/unknown**, without rewriting history. Gmail operation locks recover safely after process/container failure using OS ownership; malformed metadata cannot bypass a live lock. See [application evidence](docs/application-evidence.md) and [Gmail storage/lock details](docs/gmail-integration.md).
+
+This feature branch passed 73 backend tests on both SQLite and disposable PostgreSQL 16, 19 frontend tests and 15 Chromium checks against a separate production Compose stack. Migrations, lint, formatting, types, build, Terraform validation and named-volume restart/recreate/down-up checks passed locally. Actual remote checks for the latest head are linked on [PR #1](https://github.com/jimgod100/australia-whv-job-tracker/pull/1/checks); [validation.md](docs/validation.md) records the dated evidence and limits. These are verification results, not Azure deployment claims.
+
+The personal volume contains private Gmail evidence. Do not run destructive-table test fixtures or the Compose smoke helper against it. For an isolated Compose project, use `COMPOSE_PROJECT_NAME`, a separate `COMPOSE_ENV_FILES` file and different `FRONTEND_PORT`/`BACKEND_PORT` values. The smoke helper accepts `COMPOSE_SMOKE_API` and `COMPOSE_SMOKE_WEB` for those loopback endpoints; set `COMPOSE_SMOKE_DISPOSABLE=1` only after confirming the project uses disposable volumes. A full PostgreSQL backup is still required for recovery of personal history.
