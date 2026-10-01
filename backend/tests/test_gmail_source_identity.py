@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.services.duplicates import canonical_url
+from tests.test_api import job
+from tests.test_evidence import stage
 
 
 def test_gmail_message_fragment_is_identity() -> None:
@@ -12,6 +14,19 @@ def test_gmail_message_fragment_is_identity() -> None:
     )
     assert canonical_url("https://mail.google.com/mail/u/0/") is None
     assert canonical_url("https://example.com/job/1#tracking") == "https://example.com/job/1"
+
+
+def test_mailbox_only_url_cannot_match_a_job_with_no_source_url(client: TestClient) -> None:
+    job(client)
+    event = stage(
+        client,
+        source_url="https://mail.google.com/mail/u/0/",
+        subject="General greeting",
+        raw_metadata={},
+    )
+    assert event["matched_job_id"] is None
+    assert event["candidate_job_ids"] == []
+    assert event["review_status"] == "needs_match"
 
 
 def test_distinct_gmail_messages_do_not_match_other_jobs(client: TestClient) -> None:

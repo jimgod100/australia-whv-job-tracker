@@ -36,7 +36,8 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
         urls = {canonical_url(job.source_url)} | {
             canonical_url(source.url) for source in job.sources
         }
-        if event.source_url and canonical_url(event.source_url) in urls:
+        source_url = canonical_url(event.source_url)
+        if source_url and source_url in urls:
             reasons.append("Exact canonical source URL")
             strong = True
         external_id = metadata.get("external_job_id")
