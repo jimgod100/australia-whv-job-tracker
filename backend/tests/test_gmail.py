@@ -1,25 +1,13 @@
 import time
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.services import gmail_adapter
 from app.services.gmail_storage import GmailStorage
 from tests.test_api import job
-
-
-@pytest.fixture
-def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> GmailStorage:
-    monkeypatch.setattr(settings, "gmail_enabled", True)
-    monkeypatch.setattr(settings, "gmail_client_id", "fixture-client")
-    monkeypatch.setattr(settings, "gmail_client_secret", "fixture-only-not-a-real-secret")
-    monkeypatch.setattr(settings, "gmail_token_key", Fernet.generate_key().decode())
-    monkeypatch.setattr(settings, "gmail_storage_path", str(tmp_path / "gmail.enc"))
-    return GmailStorage()
 
 
 def message(identifier: str, outgoing: bool, subject: str) -> dict:

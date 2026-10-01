@@ -1,9 +1,13 @@
 """Encrypted server-only credentials and bounded sync state; no SQL token storage."""
 
+import errno
 import json
 import os
+import socket
+import sys
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -52,15 +56,57 @@ class GmailStorage:
 
     @contextmanager
     def lock(self) -> Generator[None, None, None]:
+        # Keep one inode: unlinking a released lock can split concurrent owners
+        # across different files. The kernel releases ownership on process exit.
         lock_path = self.path.with_suffix(".enc.lock")
         try:
-            descriptor = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError:
+            descriptor = os.open(
+                lock_path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600
+            )
+        except OSError:
+            raise HTTPException(503, "Gmail operation lock is unavailable") from None
+        try:
+            self._acquire(descriptor)
+        except OSError as error:
+            os.close(descriptor)
+            if error.errno not in {errno.EACCES, errno.EAGAIN, errno.EDEADLK}:
+                raise HTTPException(503, "Gmail operation lock is unavailable") from None
             raise HTTPException(
                 409, "Another Gmail operation is running; retry after it finishes"
             ) from None
         try:
+            if sys.platform != "win32":
+                os.fchmod(descriptor, 0o600)
+            metadata = json.dumps(
+                {
+                    "version": 1,
+                    "pid": os.getpid(),
+                    "hostname": socket.gethostname(),
+                    "acquired_at": datetime.now(UTC).isoformat(),
+                }
+            ).encode()
+            os.lseek(descriptor, 0, os.SEEK_SET)
+            os.ftruncate(descriptor, 0)
+            os.write(descriptor, metadata)
+            os.fsync(descriptor)
             yield
         finally:
-            os.close(descriptor)
-            lock_path.unlink(missing_ok=True)
+            try:
+                # Cleanup metadata while still owning the lock, not the inode.
+                os.ftruncate(descriptor, 0)
+            finally:
+                os.close(descriptor)
+
+    @staticmethod
+    def _acquire(descriptor: int) -> None:
+        if sys.platform == "win32":
+            import msvcrt
+
+            # Windows byte-range locks are mandatory. Keep the ownership byte
+            # outside the bounded JSON so diagnostics remain readable.
+            os.lseek(descriptor, 1 << 30, os.SEEK_SET)
+            msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
