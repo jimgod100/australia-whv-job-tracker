@@ -13,7 +13,7 @@ from uuid import uuid4
 
 def request(path: str, payload: dict | None = None, method: str = "GET") -> dict:
     req = Request(
-        "http://localhost:8000" + path,
+        os.environ.get("COMPOSE_SMOKE_API", "http://localhost:8000") + path,
         data=json.dumps(payload).encode() if payload is not None else None,
         method=method,
         headers={"Content-Type": "application/json"},
@@ -28,7 +28,7 @@ def main() -> None:
             "Set COMPOSE_SMOKE_DISPOSABLE=1 only for a disposable test stack"
         )
     assert request("/health")["status"] == "ok"
-    with urlopen("http://localhost:3000/imports", timeout=20) as response:
+    with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
         assert response.status == 200
     job = request(
         "/jobs",
@@ -128,10 +128,10 @@ def main() -> None:
             "import os; assert os.stat('/home/tracker/.local/share/whv').st_mode & 0o777 == 0o700",
         )
         with urlopen(
-            f"http://localhost:3000/api/jobs/{job['id']}", timeout=20
+            os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + f"/api/jobs/{job['id']}", timeout=20
         ) as response:
             assert json.load(response)["id"] == job["id"]
-        with urlopen("http://localhost:3000/imports", timeout=20) as response:
+        with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
             assert response.status == 200
         print(
             f"{operation}: health, frontend proxy and named-volume persistence passed",
