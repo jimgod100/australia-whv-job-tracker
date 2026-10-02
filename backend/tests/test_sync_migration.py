@@ -40,7 +40,7 @@ def test_sync_migration_constraints_and_safe_downgrade(
     with pytest.raises(RuntimeError, match="System approvals exist"):
         command.downgrade(config, "a812c4e7b901")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "c94e18b276a0"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "e32849a5d671"
         assert (
             connection.scalar(text("SELECT review_actor FROM external_application_events"))
             == "system"

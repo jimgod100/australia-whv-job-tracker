@@ -93,7 +93,11 @@ def propose(db: Session, event: ExternalApplicationEvent) -> None:
             fields["response_date"] = occurred
     elif event.direction == "platform":
         visible = (event.raw_metadata.get("platform_status") or "").casefold().strip()
-        if visible in {"applied", "application submitted", "applied on seek"}:
+        if visible in {"applied", "application submitted", "applied on seek"} or (
+            event.provider == "backpacker_jobboard"
+            and visible == "sent"
+            and event.raw_metadata.get("platform_application_id")
+        ):
             event.source_type, status = "platform_application", "Applied"
             if occurred:
                 fields["applied_at"] = occurred

@@ -18,6 +18,7 @@ from app.evidence_api import router as evidence_router
 from app.gmail_api import router as gmail_router
 from app.import_api import router as import_router
 from app.sync_api import router as sync_router
+from app.sync_auth_api import router as sync_auth_router
 
 if settings.deployment_mode != "local" and len(settings.api_token) < 32:
     raise RuntimeError("Hosted mode requires API_TOKEN of at least 32 characters")
@@ -47,6 +48,7 @@ app.include_router(import_router, dependencies=[Depends(authenticate)])
 app.include_router(evidence_router, dependencies=[Depends(authenticate)])
 app.include_router(gmail_router, dependencies=[Depends(authenticate)])
 app.include_router(sync_router, dependencies=[Depends(authenticate)])
+app.include_router(sync_auth_router, dependencies=[Depends(authenticate)])
 
 
 @app.middleware("http")

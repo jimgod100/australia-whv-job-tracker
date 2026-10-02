@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     sync_indeed_interval_minutes: int = Field(default=180, ge=60, le=10080)
     sync_backpacker_interval_minutes: int = Field(default=360, ge=60, le=10080)
     sync_browser_path: str = "/home/tracker/.local/share/browser-sessions"
+    sync_control_path: str = "/home/tracker/.local/share/sync-control"
+    sync_auth_viewer_url: str = "http://localhost:6080/vnc_lite.html"
+    sync_auth_timeout_minutes: int = Field(default=15, ge=5, le=30)
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

@@ -23,8 +23,15 @@ services:
       GMAIL_TOKEN_KEY: ${GMAIL_TOKEN_KEY:-}
       GMAIL_REDIRECT_URI: ${GMAIL_REDIRECT_URI:-http://localhost:3000/gmail/callback}
       GMAIL_STORAGE_PATH: /home/tracker/.local/share/whv/gmail.enc
+      SYNC_CONTROL_PATH: /home/tracker/.local/share/sync-control
+      SYNC_AUTH_VIEWER_URL: http://localhost:${SYNC_BROWSER_PORT:-6080}/vnc_lite.html
+      SYNC_GMAIL_ENABLED: ${SYNC_GMAIL_ENABLED:-false}
+      SYNC_SEEK_ENABLED: ${SYNC_SEEK_ENABLED:-false}
+      SYNC_INDEED_ENABLED: ${SYNC_INDEED_ENABLED:-false}
+      SYNC_BACKPACKER_ENABLED: ${SYNC_BACKPACKER_ENABLED:-false}
     volumes:
       - gmail_credentials:/home/tracker/.local/share/whv
+      - sync_control:/home/tracker/.local/share/sync-control
     ports:
       - '127.0.0.1:${BACKEND_PORT:-8000}:8000'
     depends_on:
@@ -36,6 +43,43 @@ services:
       timeout: 5s
       retries: 15
       start_period: 20s
+  sync-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.sync
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-whv}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whv_tracker}
+      GMAIL_ENABLED: ${GMAIL_ENABLED:-false}
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_TOKEN_KEY: ${GMAIL_TOKEN_KEY:-}
+      GMAIL_STORAGE_PATH: /home/tracker/.local/share/whv/gmail.enc
+      SYNC_GMAIL_ENABLED: ${SYNC_GMAIL_ENABLED:-false}
+      SYNC_SEEK_ENABLED: ${SYNC_SEEK_ENABLED:-false}
+      SYNC_INDEED_ENABLED: ${SYNC_INDEED_ENABLED:-false}
+      SYNC_BACKPACKER_ENABLED: ${SYNC_BACKPACKER_ENABLED:-false}
+      SYNC_GMAIL_INTERVAL_MINUTES: ${SYNC_GMAIL_INTERVAL_MINUTES:-20}
+      SYNC_SEEK_INTERVAL_MINUTES: ${SYNC_SEEK_INTERVAL_MINUTES:-180}
+      SYNC_INDEED_INTERVAL_MINUTES: ${SYNC_INDEED_INTERVAL_MINUTES:-180}
+      SYNC_BACKPACKER_INTERVAL_MINUTES: ${SYNC_BACKPACKER_INTERVAL_MINUTES:-360}
+      SYNC_BROWSER_PATH: /home/tracker/.local/share/browser-sessions
+      SYNC_CONTROL_PATH: /home/tracker/.local/share/sync-control
+    ports:
+      - '127.0.0.1:${SYNC_BROWSER_PORT:-6080}:6080'
+    volumes:
+      - gmail_credentials:/home/tracker/.local/share/whv
+      - browser_sessions:/home/tracker/.local/share/browser-sessions
+      - sync_control:/home/tracker/.local/share/sync-control
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -m, app.sync_worker, --healthcheck]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
   frontend:
     build: ./frontend
     environment:
@@ -55,3 +99,5 @@ services:
 volumes:
   postgres_data:
   gmail_credentials:
+  browser_sessions:
+  sync_control:

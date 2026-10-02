@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+WORKDIR /app
+COPY backend/requirements.txt backend/requirements-worker.txt ./
+RUN pip install --no-cache-dir -r requirements-worker.txt && python -m playwright install --with-deps chromium && useradd --create-home tracker && mkdir -p /home/tracker/.local/share/whv /home/tracker/.local/share/browser-sessions && chmod 700 /home/tracker/.local/share/whv /home/tracker/.local/share/browser-sessions && chown -R tracker:tracker /home/tracker/.local
+RUN apt-get update && apt-get install -y --no-install-recommends xvfb x11vnc novnc websockify && rm -rf /var/lib/apt/lists/* && mkdir -p /home/tracker/.local/share/sync-control && chmod 700 /home/tracker/.local/share/sync-control && chown -R tracker:tracker /home/tracker/.local
+COPY backend/app ./app
+COPY extension /extension
+USER tracker
+CMD ["python", "-m", "app.sync_worker"]

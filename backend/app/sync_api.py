@@ -5,11 +5,18 @@ from pydantic import Field, model_validator
 from sqlalchemy import select
 
 from app.evidence_api import DB
-from app.models import now
+from app.models import ExternalApplicationEvent, now
 from app.schemas import InputModel
 from app.serialization import record
 from app.services.sync_scheduler import SyncProvider, ensure_sources
-from app.sync_models import SyncRun, SyncSourceState, SyncWorkerHeartbeat
+from app.sync_models import (
+    AUTH_ACTIVE,
+    SyncAuthSession,
+    SyncRun,
+    SyncRunEvidence,
+    SyncSourceState,
+    SyncWorkerHeartbeat,
+)
 
 router = APIRouter(prefix="/sync", tags=["Local application synchronization"])
 
@@ -20,6 +27,7 @@ class SourceUpdate(InputModel):
 
 class RunRequest(InputModel):
     since: date | None = None
+    historical: bool = False
     max_records: int = Field(default=500, ge=1, le=2000)
 
     @model_validator(mode="after")
@@ -62,7 +70,16 @@ def configure_source(provider: SyncProvider, data: SourceUpdate, db: DB) -> dict
     source.auth_status = "unknown" if data.enabled else "disabled"
     if data.enabled:
         source.requires_reauthentication = (
-            False  # Permit one real session check, never assume connected.
+            db.scalar(
+                select(SyncAuthSession.id)
+                .where(
+                    SyncAuthSession.provider == provider,
+                    SyncAuthSession.status.in_(AUTH_ACTIVE),
+                    SyncAuthSession.expires_at > now(),
+                )
+                .limit(1)
+            )
+            is not None
         )
         source.next_run_at = now()
     db.commit()
@@ -78,6 +95,8 @@ def request_run(provider: SyncProvider, data: RunRequest, db: DB) -> dict:
     assert source is not None
     if not source.enabled:
         raise HTTPException(409, "Enable this provider before requesting synchronization")
+    if source.requires_reauthentication:
+        raise HTTPException(409, "Reconnect this provider before requesting synchronization")
     if data.since and provider != "gmail":
         raise HTTPException(
             422, "Platform history uses its accessible records; date ranges apply to Gmail"
@@ -88,14 +107,19 @@ def request_run(provider: SyncProvider, data: RunRequest, db: DB) -> dict:
         )
     )
     if existing:
-        if existing.since != data.since:
+        historical = bool(data.since or data.historical)
+        if (
+            existing.since != data.since
+            or historical != (existing.kind == "historical")
+            or existing.cursor.get("max_records", 500) != data.max_records
+        ):
             raise HTTPException(
                 409, "Finish the active provider run before changing its historical range"
             )
         return record(existing)
     run = SyncRun(
         provider=provider,
-        kind="historical" if data.since else "manual",
+        kind="historical" if data.since or data.historical else "manual",
         since=data.since,
         cursor={"max_records": data.max_records},
     )
@@ -114,3 +138,71 @@ def runs(
     if provider:
         query = query.where(SyncRun.provider == provider)
     return {"items": [record(run) for run in db.scalars(query)]}
+
+
+@router.get("/reconciliation-summary")
+def historical_summary(db: DB) -> dict:
+    latest: dict[str, SyncRun] = {}
+    for run in db.scalars(
+        select(SyncRun)
+        .where(SyncRun.kind == "historical")
+        .order_by(SyncRun.created_at.desc(), SyncRun.id.desc())
+    ):
+        latest.setdefault(run.provider, run)
+    evidence = db.execute(
+        select(SyncRunEvidence, ExternalApplicationEvent)
+        .join(
+            ExternalApplicationEvent,
+            ExternalApplicationEvent.id == SyncRunEvidence.external_event_id,
+        )
+        .where(SyncRunEvidence.run_id.in_([run.id for run in latest.values()]))
+    ).all()
+    jobs = {event.matched_job_id for _, event in evidence if event.matched_job_id}
+    created = {
+        event.matched_job_id
+        for link, event in evidence
+        if link.job_created and event.matched_job_id
+    }
+    return {
+        "providers": [reconciliation_report(run.id, db) for run in latest.values()],
+        "unique_applications": len(jobs),
+        "matched_existing_jobs": len(jobs - created),
+        "jobs_created": len(created),
+        "needs_review": len(
+            {event.id for _, event in evidence if event.review_status == "needs_review"}
+        ),
+        "needs_match": len(
+            {event.id for _, event in evidence if event.review_status == "needs_match"}
+        ),
+    }
+
+
+@router.get("/runs/{run_id}/report")
+def reconciliation_report(run_id: str, db: DB) -> dict:
+    run = db.get(SyncRun, run_id)
+    if run is None:
+        raise HTTPException(404, "Synchronization run not found")
+    records = db.execute(
+        select(SyncRunEvidence, ExternalApplicationEvent)
+        .join(
+            ExternalApplicationEvent,
+            ExternalApplicationEvent.id == SyncRunEvidence.external_event_id,
+        )
+        .where(SyncRunEvidence.run_id == run_id)
+    ).all()
+    jobs = {event.matched_job_id for _, event in records if event.matched_job_id}
+    created_jobs = {event.matched_job_id for link, event in records if link.job_created}
+    return {
+        "run": record(run),
+        "provider": run.provider,
+        "unique_evidence": len(records),
+        "unique_applications": len(jobs),
+        "matched_existing_jobs": len(jobs - created_jobs),
+        "jobs_created": len(created_jobs),
+        "auto_approved": sum(link.auto_approved for link, _ in records),
+        "lifecycle_linked": sum(link.lifecycle_linked for link, _ in records),
+        "needs_review": sum(event.review_status == "needs_review" for _, event in records),
+        "needs_match": sum(event.review_status == "needs_match" for _, event in records),
+        "duplicates_skipped": run.counts.get("duplicates", 0),
+        "limit_reached": bool(run.counts.get("limit_reached", 0)),
+    }

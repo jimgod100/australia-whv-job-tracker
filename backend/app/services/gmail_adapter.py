@@ -35,6 +35,14 @@ def google_request(method: str, url: str, **kwargs: object) -> dict:
                 time.sleep(attempt + 1)
                 continue
             if response.status_code >= 400:
+                if response.status_code == 401 or (
+                    url == TOKEN_URL
+                    and response.status_code == 400
+                    and response.json().get("error") == "invalid_grant"
+                ):
+                    raise HTTPException(401, "Gmail authorization expired; reconnect interactively")
+                if response.status_code == 429:
+                    raise HTTPException(429, "Google rate limit reached; retry later")
                 raise HTTPException(
                     502, "Google request failed; retry or reconnect Gmail if authorization expired"
                 )

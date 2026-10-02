@@ -8,6 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from app.models import now, uid
 
+AUTH_ACTIVE = ("queued", "starting", "awaiting_user", "validating")
+
 
 class SyncSourceState(Base):
     __tablename__ = "sync_source_states"
@@ -49,3 +51,25 @@ class SyncWorkerHeartbeat(Base):
     __tablename__ = "sync_worker_heartbeats"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class SyncRunEvidence(Base):
+    __tablename__ = "sync_run_evidence"
+    run_id: Mapped[str] = mapped_column(ForeignKey("sync_runs.id"), primary_key=True)
+    external_event_id: Mapped[str] = mapped_column(
+        ForeignKey("external_application_events.id"), primary_key=True, index=True
+    )
+    job_created: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    lifecycle_linked: Mapped[bool] = mapped_column(Boolean, default=False)
+    connector_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class SyncAuthSession(Base):
+    __tablename__ = "sync_auth_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    provider: Mapped[str] = mapped_column(ForeignKey("sync_source_states.provider"))
+    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(50))

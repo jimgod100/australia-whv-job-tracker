@@ -31,4 +31,5 @@ client_secret*.json
 browser_sessions/
 browser-sessions/
 sync-browser-profile/
+sync-control/
 storage-state*.json

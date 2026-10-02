@@ -6,7 +6,7 @@ from datetime import UTC, date
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.evidence_schemas import ExternalEventInput
+from app.evidence_schemas import EventMetadata, ExternalEventInput
 from app.models import Application, ApplicationEvent, ExternalApplicationEvent, Job, now
 from app.schemas import JobInput
 from app.services.application_evidence import approve_event, capture_snapshot, stage_event
@@ -74,12 +74,25 @@ def verified_match(event: ExternalApplicationEvent, job: Job, *, created_job: bo
     if event.provider == "gmail":
         if event.direction == "outgoing":
             return "Same thread as previously approved evidence" in event.match_reasons or (
-                "Company exact normalized match" in event.match_reasons
-                and "Title exact normalized match" in event.match_reasons
+                any(
+                    reason in event.match_reasons
+                    for reason in (
+                        "Company exact normalized match",
+                        "Company appears in subject",
+                        "Employer email domain matches company website",
+                    )
+                )
+                and any(
+                    reason in event.match_reasons
+                    for reason in ("Title exact normalized match", "Job title appears in subject")
+                )
             )
         return "Same thread as previously approved evidence" in event.match_reasons or (
             "Employer email domain matches company website" in event.match_reasons
-            and "Title exact normalized match" in event.match_reasons
+            and any(
+                reason in event.match_reasons
+                for reason in ("Title exact normalized match", "Job title appears in subject")
+            )
         )
     external_id = event.raw_metadata.get("external_job_id")
     return bool(external_id) and any(
@@ -153,6 +166,34 @@ def mark_approved(event: ExternalApplicationEvent, history: ApplicationEvent, ru
     event.revision += 1
 
 
+def same_observation(event: ExternalApplicationEvent, data: ExternalEventInput) -> bool:
+    """A verified scan cannot replace an immutable manual observation with the same ID."""
+    for field in (
+        "subject",
+        "direction",
+        "raw_metadata",
+        "evidence_excerpt",
+        "source_url",
+        "provider_thread_id",
+        "occurred_at",
+        "sender",
+        "recipients",
+    ):
+        incoming = (
+            data.raw_metadata.model_dump(mode="json")
+            if field == "raw_metadata"
+            else getattr(data, field)
+        )
+        stored = getattr(event, field)
+        if field == "raw_metadata":
+            stored = EventMetadata.model_validate(stored).model_dump(mode="json")
+        if field == "occurred_at":
+            stored = stored.replace(tzinfo=UTC) if stored and stored.tzinfo is None else stored
+        if stored != incoming:
+            return False
+    return True
+
+
 def reconcile_verified_event(
     db: Session, data: ExternalEventInput, *, allow_job_creation: bool = True
 ) -> dict:
@@ -180,31 +221,14 @@ def reconcile_verified_event(
     if not created:
         event.revision += 1  # Invalidate an open review before refreshing its match/snapshot.
     # A manually staged identifier must not override a later connector's original evidence.
-    for field in (
-        "subject",
-        "direction",
-        "raw_metadata",
-        "evidence_excerpt",
-        "source_url",
-        "provider_thread_id",
-        "occurred_at",
-    ):
-        incoming = (
-            data.raw_metadata.model_dump(mode="json")
-            if field == "raw_metadata"
-            else getattr(data, field)
-        )
-        stored = getattr(event, field)
-        if field == "occurred_at":
-            stored = stored.replace(tzinfo=UTC) if stored and stored.tzinfo is None else stored
-        if stored != incoming:
-            event.review_status = "needs_review"
-            event.match_reasons = [
-                *event.match_reasons,
-                "Stored evidence differs from verified connector observation",
-            ]
-            result["needs_review"] = 1
-            return result
+    if not same_observation(event, data):
+        event.review_status = "needs_review"
+        event.match_reasons = [
+            *event.match_reasons,
+            "Stored evidence differs from verified connector observation",
+        ]
+        result["needs_review"] = 1
+        return result
     match_event(db, event)
     capture_snapshot(db, event)
     job_created = False

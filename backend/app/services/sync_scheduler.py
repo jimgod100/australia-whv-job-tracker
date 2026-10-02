@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -23,6 +25,7 @@ ERRORS = {
     "provider_busy": "Another operation owns the provider session; retry later.",
     "parsing_failure": "A provider record failed validation; no partial page was approved.",
     "unexpected_error": "Synchronization failed; private exception details were not logged.",
+    "authentication_interrupted": "The local authentication browser closed or restarted. Start a new connection.",
 }
 
 
@@ -46,12 +49,17 @@ def ensure_sources(db: Session) -> None:
         if db.get(SyncSourceState, provider) is None:
             name = "backpacker" if provider == "backpacker_jobboard" else provider
             enabled = bool(getattr(settings, f"sync_{name}_enabled"))
-            db.add(
-                SyncSourceState(
+            insert = (
+                postgres_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+            )
+            db.execute(
+                insert(SyncSourceState)
+                .values(
                     provider=provider,
                     enabled=enabled,
                     auth_status="unknown" if enabled else "disabled",
                 )
+                .on_conflict_do_nothing(index_elements=["provider"])
             )
     db.flush()
 
@@ -79,6 +87,7 @@ def claim_due(db: Session, owner: str, clock: datetime) -> tuple[SyncSourceState
             .where(
                 SyncSourceState.provider == source.provider,
                 SyncSourceState.enabled.is_(True),
+                SyncSourceState.requires_reauthentication.is_(False),
                 or_(
                     SyncSourceState.lease_expires_at.is_(None),
                     SyncSourceState.lease_expires_at <= clock,
