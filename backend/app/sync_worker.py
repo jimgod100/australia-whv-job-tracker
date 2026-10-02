@@ -117,7 +117,10 @@ def main() -> None:
     parser.add_argument("--healthcheck", action="store_true")
     parser.add_argument("--once", action="store_true")
     options = parser.parse_args()
-    logging.basicConfig(level=logging.INFO)
+    # HTTP client's INFO requests contain private message IDs and query terms.
+    logging.basicConfig(level=logging.WARNING)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     with SessionLocal() as db:
         if options.healthcheck:
             raise SystemExit(0 if healthy(db) else 1)

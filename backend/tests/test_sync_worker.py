@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import sync_worker
 from app.models import ExternalApplicationEvent, Job
 from app.services.sync_scheduler import SyncFailure
 from app.sync_connectors.base import ProviderPage
@@ -20,6 +21,29 @@ def test_disabled_worker_heartbeat_without_provider_calls(session: Session) -> N
     assert tick(session, "worker", forbidden) is False
     assert healthy(session) is True
     assert session.scalars(select(SyncRun)).all() == []
+
+
+def test_worker_entrypoint_suppresses_private_http_request_logs(
+    session: Session, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["sync-worker", "--once"])
+    monkeypatch.setattr(sync_worker, "SessionLocal", lambda: session)
+    for name in ("httpx", "httpcore"):
+        monkeypatch.setattr(logging.getLogger(name), "level", logging.NOTSET)
+
+    def network_tick(_db: Session, _owner: str) -> bool:
+        logging.getLogger("httpx").info("GET /messages/fixture-private-id?q=private-title")
+        logging.getLogger("httpcore").debug("fixture-private-header")
+        sync_worker.LOG.warning("Provider gmail stopped (unavailable)")
+        return True
+
+    monkeypatch.setattr(sync_worker, "tick", network_tick)
+    with caplog.at_level(logging.DEBUG):
+        sync_worker.main()
+    assert "fixture-private" not in caplog.text and "private-title" not in caplog.text
+    assert "Provider gmail stopped (unavailable)" in caplog.text
 
 
 def test_worker_stages_then_reconciles_and_finishes_run(session: Session) -> None:
