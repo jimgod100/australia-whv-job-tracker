@@ -1,6 +1,6 @@
 # Automatic application synchronization
 
-Implementation continues on `feature/automatic-application-sync`, based on merged main `b9045b8`. The requested end state is scheduled Gmail and persistent-browser application-history sync, with safe canonical updates and observable reconciliation. This document distinguishes the implemented foundation from ongoing connector/runtime work.
+Implementation continues on `feature/automatic-application-sync`, based on merged main `b9045b8`. A fourth Compose service runs the durable scheduler, Gmail API connector and dedicated persistent-browser history connectors. Sources / Sync exposes provider controls, historical reports and interactive reauthentication. Synthetic tests and isolated production Docker verification are recorded separately from personal-account verification in [validation.md](validation.md).
 
 ## Implemented reconciliation boundary
 
@@ -18,11 +18,17 @@ SyncSourceState and SyncRun persist health, attempts, successes, sanitized failu
 
 Default intervals: Gmail 20 minutes, SEEK/Indeed 180 minutes, Backpacker 360 minutes. Environment flags initialize each provider independently; new sources start disabled by default. The local `/sync/sources` and `/sync/runs` APIs expose operational information without credentials or lease ownership. Explicit historical requests enforce a ten-year date maximum and a 2,000-record request ceiling; connector processing must enforce that budget.
 
-Migration `c94e18b276a0` follows `a812c4e7b901`. Legacy review fields remain unchanged. A downgrade refuses to run if system-approved evidence exists because the earlier schema cannot represent that provenance truthfully. Use a verified pre-upgrade backup rather than relabeling system approvals.
+Migration `c94e18b276a0` follows `a812c4e7b901`; `e32849a5d671` adds run-evidence associations and short-lived authentication-session state. Legacy review fields remain unchanged. Downgrade checks refuse existing system-approved evidence before dropping report tables because the earlier schema cannot represent that provenance truthfully. Use a verified pre-upgrade backup rather than relabeling system approvals.
 
-## Work still required before enabling personal automatic sync
+## Provider collection and local authentication
 
-Persistent local-browser connectors, interactive reauthentication launch, the long-running Compose worker, bounded multi-strategy Gmail historical scanning, Sources / Sync UI and a completeness report are the next implementation steps. End-to-end personal backfill and scheduled real-account operation are not yet claimed working. No personal migration/backfill has been performed at this checkpoint. CI and full production runtime validation will run against the completed worker integration.
+Gmail uses the existing encrypted credential store and OS operation lock. Historical runs collect bounded pages before dated evidence is reconciled chronologically. Platform runs navigate only fixed account-history URLs, reuse repository DOM adapters, and stop on login redirects, active challenges or unfamiliar markup. Pagination, scrolling and record budgets are bounded; ceilings appear as partial coverage rather than a completeness claim. Generic semantic history remains an explicit manual import because no generic account URL is configured.
+
+Each job board has its own persistent Chromium profile in the private `browser_sessions` volume outside source directories. Sessions are never copied from another browser. On native Windows, authentication opens a visible Chromium window. Docker uses an isolated Xvfb desktop, password-protected x11vnc and a noVNC viewer bound to host loopback port 6080. The random viewer password is short-lived, stored only in private control files and passed in a URL fragment rather than an HTTP query. Clipboard integration and browser password saving are disabled. Changing the viewer port requires setting `SYNC_BROWSER_PORT` consistently.
+
+Click Re-authenticate, open the local browser, authenticate yourself, then click Verify history access. The helper validates account-history records or an explicit empty-history message, closes Chromium and the viewer, removes temporary controls, and only then unblocks the scheduled worker. Cancellation, expiry and interrupted helpers remain visible; the user handles credentials, MFA and CAPTCHA. Authentication helpers run separately so an open login window does not stop Gmail or another provider.
+
+The isolated four-service Docker stack passed real health checks, fresh migrations, restart/recreation/down-up persistence and Chromium E2E checks. That does not prove real provider sessions are authenticated. The wider personal backfill and scheduled account verification are still pending at this checkpoint.
 
 The user selected **180 days** for the first Gmail historical reconciliation. Authenticated Backpacker account history was observed on 2 October 2026: 11 visible application rows with Sent, Viewed and Deleted statuses, application/job IDs and full local date strings. Company was absent and timezone unspecified. Deleted is not an employer rejection; no company or timezone will be inferred. The current visible Codex browser session is not assumed transferable to a persistent Playwright profile; no cookies or hidden session data were copied.
 

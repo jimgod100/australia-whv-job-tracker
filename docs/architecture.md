@@ -64,6 +64,26 @@ Known client errors return 404, 409 or a sanitized 422 field/message list. Unexp
 
 ## Infrastructure validation boundary
 
+The local automatic-sync runtime adds a fourth, isolated service. It shares the business logic and encrypted Gmail store with the API, while browser profiles and short-lived authentication controls live in private named volumes outside source code.
+
+```mermaid
+flowchart LR
+  UI[Next.js Sources / Sync] --> API[FastAPI controls and reports]
+  API --> DB[(PostgreSQL runs, leases, evidence)]
+  W[Long-running sync worker] --> DB
+  W --> G[Gmail readonly API]
+  W --> P[Dedicated persistent Chromium profiles]
+  P --> H[Fixed account-history pages]
+  W --> R[Existing staging and deterministic reconciliation]
+  R --> DB
+  U[User interactive login] --> V[Loopback authentication viewer]
+  V --> P
+```
+
+Provider failures are isolated by durable leases, sanitized status and retry/backoff. Authentication runs in a separate helper so an awaiting login does not block mailbox checks. Historical runs stage bounded pages before chronological reconciliation. Run/evidence associations support honest completeness reports; multiple source records can link to one immutable ApplicationEvent. Only internal connector-verified deterministic rules can claim system provenance; public imports retain review. Unknown dates, fields and legal eligibility are never filled from assumptions.
+
+Linux Docker authentication uses Xvfb/x11vnc/noVNC with mandatory temporary VNC authentication and loopback host binding; native Windows opens the owned Chromium window. Browser password saving and clipboard are disabled. The browser image is larger than the API image, a deliberate cost of local persistent-session support. It remains local only: deploying the existing cloud Terraform does not expose the viewer or establish remote browser synchronization. No employer/ATS APIs are assumed to expose personal application history. Generic providers remain manual semantic imports until a concrete account-history connector exists.
+
 The `Quality` workflow runs database tests against a disposable PostgreSQL 16 service and separately builds the production Compose stack. `scripts/verify_compose.py` checks startup migrations, SQL connectivity, API health, the frontend API proxy, seed idempotency and retained job/application/history/import data after container restart, recreation and `compose down`/`up`. It never deletes the named database volume. The browser job then runs Chromium workflows against the production containers. Test fixtures must never target a personal database.
 
 Hosted Linux runner results and local Windows Docker results are recorded separately in [validation.md](validation.md). A passing remote container job does not establish that a local WSL installation works. Cloud deployment remains manual; no Azure resources are provisioned by the quality workflow.

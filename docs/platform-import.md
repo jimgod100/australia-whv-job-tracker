@@ -1,4 +1,14 @@
-# Visible application-history capture
+# Platform application-history synchronization
+
+The background worker reuses the repository's DOM readers in dedicated persistent Chromium profiles. No extension installation or JSON handoff is needed for scheduled SEEK, Indeed or Backpacker history checks. Sources / Sync starts interactive authentication; the user logs in and the helper verifies the fixed account-history page before enabling reuse. Profiles stay in a private named volume outside source directories. No cookies are copied from the Codex browser, and no job-board credentials are stored in app configuration. Unknown layouts, active challenges and login redirects stop that provider with a visible sanitized error.
+
+Each run captures batches of at most 100 records, with bounded scrolling and Next-page navigation. A requested record limit or navigation ceiling is reported as partial coverage. Only account-history pages are visited; this is not a public job crawler. Exact dates and company/title remain unknown when absent. Generic semantic pages remain explicit manual imports because no generic provider account URL is configured.
+
+## Backpacker capability update — 2 October 2026
+
+An authenticated account-history page at `/applications/` showed 11 rows, superseding the earlier unauthenticated checkpoint below. The adapter reads the application/job cells in `#manage-applications`, excluding cover-letter cells. Explicit application IDs, job IDs, full local date strings and literal Sent/Viewed/Deleted status are retained. Only Sent provides a date-only Applied suggestion; missing company and timezone are not inferred. Deleted is not an employer rejection, and Live/Paused job-ad status is not an application response. This real visible-DOM observation does not establish authentication of a separate worker profile; that requires the interactive flow and a successful worker run.
+
+## Optional manual extension
 
 The unpacked Manifest V3 extension in `extension/` reads supported records from the page the user opened and authenticated themselves. It requests only `activeTab` and `scripting`. It never reads passwords, cookies, background tabs or hidden records; it makes no backend authenticated scrape or login attempt.
 
@@ -20,7 +30,7 @@ The explicit file handoff avoids storing a tracker bearer token in the extension
 | Backpacker Job Board | Exact hosts, application-history/card selectors, `/job/{id}` links |
 | Generic | Explicit opt-in; only semantic `data-application-record` / `data-field` markup |
 
-Site selectors are isolated in `extension/adapters/`. Fixture Chromium tests cover supported patterns, hidden-record exclusion, missing dates, IDs, repeat capture and unsupported sites. Authenticated SEEK and Indeed DOM was inspected on 2 October 2026; the exact verification boundary is recorded below. Backpacker authenticated history remains fixture-only. Their current markup, experiments or virtualized records may differ; a zero-result capture reports failure, not fabricated records. Adapt selectors against an actual visible page or use a manual structured export when needed. Only currently rendered records are captured; scroll/load additional history yourself.
+Site selectors are isolated in `extension/adapters/`. Fixture Chromium tests cover supported patterns, hidden-record exclusion, missing dates, IDs, repeat capture and unsupported sites. Authenticated SEEK, Indeed and Backpacker DOM was inspected on 2 October 2026; dated verification boundaries are recorded here and in validation.md. Current markup, experiments or virtualized records may differ; a zero-result capture reports failure unless the page explicitly states history is empty. Manual extension captures cover rendered records; the worker adds bounded scrolling and pagination.
 
 Missing company, dates, status and location stay null. ISO date-only application dates are preserved without inventing a time/zone. Relative text such as “yesterday” remains only in the excerpt. Unknown statuses remain uncertain. A platform's application date is never used as its rejection date. Visible Applied proposes Applied, Application unsuccessful/Rejected proposes Rejected, and Employer viewed records evidence while retaining canonical status.
 

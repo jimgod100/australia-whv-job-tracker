@@ -11,8 +11,10 @@ Working Holiday job searches span job boards, copied social posts and employer p
 ## Features
 
 - Activity Inbox for external application proposals, manual matching, explicit approval/dismissal and safe batch review.
-- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. Real OAuth, a narrow Sent/Inbox sync, duplicate protection, refresh after restart and seven delegated approvals have been verified locally; see the validation report for the verification boundaries.
-- Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Authenticated SEEK/Indeed visible DOM and local adapter replay have been verified; live extension-popup operation and authenticated Backpacker history remain unverified.
+- Opt-in Gmail read-only OAuth: encrypted credentials, bounded multi-strategy historical search, known-thread replies and restart-safe scheduled checks. No attachment bytes or raw MIME storage.
+- Persistent Chromium application-history connectors for SEEK, Indeed and Backpacker, with a short-lived local browser for user sign-in, session expiry detection and provider backoff. The existing manual/generic capture extension remains available.
+- Sources / Sync page with independent provider controls, worker heartbeat, authentication recovery, explicit 30/90/180/365-day/custom/full bounded Gmail scopes and reconciliation counts.
+- Deterministic system approvals with rule/version provenance, safe state transitions, conservative Job creation and multiple evidence records linking to one canonical milestone. Ambiguity stays in Activity Inbox.
 - Versioned ChatGPT Daily Search JSON ingestion through Import & review.
 - Job evidence timeline linking approved external records to immutable canonical application events.
 - Persistent import review queue for URLs, pasted/multiple advertisements, CSV and JSON job exports.
@@ -32,17 +34,21 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 [Import formats, examples and review guide](docs/importing.md). Job exports retain original information; they are not full database backups.
 
-**External source ≠ canonical state.** Emails, platform statuses and recommendations are proposals. Read [application evidence and approval](docs/application-evidence.md), [Gmail setup/privacy](docs/gmail-integration.md) and [visible platform capture](docs/platform-import.md). No automatic applications, email sending or mailbox mutation is implemented. Keep this personal application on loopback until real hosted user authentication is added.
+**External source ≠ canonical state.** Public/manual imports are proposals; verified worker evidence passes deterministic identity, intent, date and safe-transition checks before an automatic canonical update. Uncertain cases remain in Activity Inbox. Read [automatic sync](docs/automatic-sync.md), [historical backfill and backup](docs/historical-backfill.md), [application evidence](docs/application-evidence.md), [Gmail privacy](docs/gmail-integration.md) and [platform sessions](docs/platform-import.md). No job applications are submitted and no email is sent or changed. Keep this personal application on loopback until hosted user authentication is added.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Gmail[Gmail Sent / Inbox] --> Queue[External evidence / import queue]
-  Platforms[Visible platform capture] --> Queue
+  Worker[Persistent sync-worker] --> Gmail[Gmail read-only API]
+  Worker --> Platforms[Local Chromium history connectors]
+  Gmail --> Queue[External evidence / import queue]
+  Platforms --> Queue
   GPT[ChatGPT Daily Search] --> Queue
   Queue --> Match[Deterministic matching]
-  Match --> Review[Human review]
+  Match --> Policy[Deterministic safe-transition policy]
+  Policy -->|Verified and safe| State
+  Policy -->|Ambiguous or conflicting| Review[Activity Inbox review]
   Review --> State[Job + Application]
   State --> Events[Immutable application events]
   Web[Next.js / React] --> Proxy[Same-origin API proxy]
@@ -60,7 +66,7 @@ Next.js App Router, strict TypeScript, React, Tailwind CSS, FastAPI, Pydantic, S
 
 ## Local Development
 
-Prerequisites: Docker Engine/Desktop with the `docker compose` plugin (v2 or later). The default ports are 3000 and 8000. PostgreSQL is private to the Compose network. Windows Docker Desktop requires a working WSL2 installation.
+Prerequisites: Docker Engine/Desktop with the `docker compose` plugin (v2 or later). Default loopback ports are 3000 (web), 8000 (API) and 6080 (interactive browser, listening only during authentication). PostgreSQL is private to the Compose network. Windows Docker Desktop requires a working WSL2 installation.
 
 ```sh
 git clone https://github.com/jimgod100/australia-whv-job-tracker.git
@@ -69,9 +75,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
-On Windows PowerShell, use `Copy-Item .env.example .env`. Open `http://localhost:3000`. The API container applies migrations before starting; health checks hold the frontend until the API is ready. Containers run as non-root except the official database image. Data lives in `postgres_data`.
+On Windows PowerShell, use `Copy-Item .env.example .env`. Open `http://localhost:3000`. Compose starts PostgreSQL, FastAPI, the production Next.js frontend and sync-worker. The API applies migrations before the other services start. Containers run as non-root except the official database image. Data lives in `postgres_data`.
 
-Gmail is disabled by default. Optional encrypted credentials/sync state use the separate `gmail_credentials` volume. Neither volume should be deleted during normal restarts. See [Gmail integration](docs/gmail-integration.md) before supplying OAuth configuration.
+All providers start disabled. Sources / Sync enables each one deliberately; database settings persist and environment flags initialize new providers only. Gmail credentials use `gmail_credentials`; private Chromium profiles use `browser_sessions`; temporary authentication controls use `sync_control`. Normal down/up preserves all named volumes. See [Gmail setup](docs/gmail-integration.md) and [interactive sign-in](docs/automatic-sync.md) before enabling providers.
 
 Optional demo data:
 
@@ -79,7 +85,7 @@ Optional demo data:
 docker compose exec backend python -m app.seed
 ```
 
-The seed is idempotent and never runs automatically. Start with an empty database for actual applications. `docker compose down` preserves records; `docker compose down -v` permanently deletes the volume.
+The seed is idempotent and never runs automatically. Start with an empty database for actual applications. `docker compose down` preserves records and sessions; `docker compose down -v` permanently deletes the named database, credentials and browser-session volumes.
 
 Without Docker (Python 3.12+, Node 22+):
 
@@ -89,6 +95,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -103,6 +110,8 @@ npm run dev
 ```
 
 Without `DATABASE_URL`, the API uses a local ignored SQLite file for convenience. PostgreSQL is required for deployment. Use `postgresql+psycopg://user:password@host:5432/database` and percent-encode special characters in manually supplied connection-string credentials. For the local Compose `POSTGRES_PASSWORD` variable, use URL-safe letters, digits, hyphens or underscores because Compose interpolates it into the URI. Keep the example password local only; Terraform encodes the separate Azure password automatically.
+
+For native background sync, set `SYNC_BROWSER_PATH` and `SYNC_CONTROL_PATH` to private directories **outside the checkout**, then run `python -m app.sync_worker` in another backend terminal. Windows opens a visible Chromium window for authentication; Linux Compose provides its isolated local viewer. Do not share a user's ordinary Chrome profile with the worker.
 
 ## Database
 
@@ -123,6 +132,7 @@ Review generated migrations before committing. Do not run downgrade against valu
 
 ```sh
 cd backend
+python -m playwright install chromium
 python -m pytest -q
 ruff check .
 ruff format --check .
@@ -145,7 +155,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends verification to backend tests on SQLite and real PostgreSQL 16, 19 frontend tests and 15 Chromium tests against Docker, plus lint, types, migrations and production builds. See [actual counts and remote run status](docs/validation.md). Real Gmail OAuth, narrow Sent/Inbox synchronization, repeated imports and refresh after restart passed separately from CI fixtures. Seven real Sent applications were subsequently matched and approved under explicit user delegation; their canonical history/timeline and persistence were verified. Authenticated SEEK (four records) and Indeed (two records) DOM was inspected and replayed through the adapters into an isolated Activity Inbox; extension-popup operation remains unverified. Backpacker had no authenticated session. See [the exact live versus fixture boundary](docs/platform-import.md). Azure deployment has not been attempted.
+The current worker branch has passed SQLite/PostgreSQL tests, frontend tests, a production build and 17 Chromium E2E tests against four real Docker services. Container checks also exercised an authenticated local viewer with fictional content and persistent synthetic Chromium sessions through restart/recreation/down-up. See [dated counts and remote CI status](docs/validation.md). These checks do not establish that a real job-board login or the requested 180-day personal Gmail backfill succeeded; those controlled real-account gates are reported separately. Azure deployment has not been attempted.
 
 ## GitHub readiness
 

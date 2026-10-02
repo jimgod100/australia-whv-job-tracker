@@ -1,6 +1,6 @@
 # Application evidence and review
 
-External sources provide **evidence and proposals**, not canonical application state. An explicit approval decision changes an Application. The owner can review directly or expressly delegate evidence review, company/role selection and approval to an agent without confirming every record again. Neither ordinary synchronization nor platform capture applies, rejects or accepts a job automatically.
+External sources provide **evidence and proposals**, not canonical application state. Public/manual captures require explicit review. Connector-verified worker inputs may take the bounded automatic path described in [automatic-sync.md](automatic-sync.md), recording `system` and a deterministic rule/version. The owner can also review directly or expressly delegate review to an agent. No connector submits applications or accepts a job offer.
 
 On 30 September 2026 the owner explicitly delegated real Sent-email selection and approval. Seven clear historical applications were approved through the existing API, with that authorization noted in each local Job. This delegation does not fabricate missing advertisement facts or convert form requests, follow-up replies or unrelated notifications into applications. Revision/snapshot validation and immutable evidence/history still apply.
 
@@ -53,7 +53,7 @@ External payloads cannot supply arbitrary Application fields, SQL instructions o
 
 ## Approval actor provenance (2 October 2026)
 
-Revision `a812c4e7b901` adds nullable `review_actor` (20 characters) and `review_note` (1,000 characters). A database CHECK and request Literal restrict new approval actors to `user` and `delegated_agent`. Browser approvals explicitly send `user`; delegated approvals must supply a nonblank, inert authorization note. Single and batch decisions use the same validated schema. New immutable ApplicationEvent evidence metadata includes both fields and an actor-specific description.
+Revision `a812c4e7b901` added nullable `review_actor` and `review_note`. Revision `c94e18b276a0` additionally permits `system` in the database, requiring a structured rule and version 1. Public approval request schemas still accept only `user` or `delegated_agent`; clients cannot claim a system actor. Browser approvals explicitly send `user`; delegated approvals require a nonblank, inert authorization note. The internal system decision records its rule/version in external evidence and new immutable ApplicationEvent metadata.
 
 Example delegated approval request (fictional context):
 
@@ -65,4 +65,4 @@ This bounded field declares execution provenance within the existing trusted sin
 
 The migration never assigns a human actor to old approvals. NULL remains NULL in storage and approved API projections show `legacy_unknown`. The UI says **Reviewer unknown (legacy)**. Old ApplicationEvents, including their original wording, remain unchanged; their historical description alone must not be taken as proof of a personal button click. The seven previously delegated real approvals remain intact with unknown structured legacy provenance. New approvals record the actual declared actor prospectively.
 
-Dismissals retain their existing review timestamp and revision; the new actor fields describe approvals, not a retroactive actor claim for every action. Automated provenance and migration tests use fictional records and disposable databases only.
+Dismissals retain their existing review timestamp and revision; actor fields describe approvals, not a retroactive actor claim for every action. Multiple external records can point to the same canonical `resulting_application_event_id` when provider identity, explicit status and exact milestone date agree. Reconciliation never edits that prior event. A historical worker run stages all bounded pages before applying dated observations chronologically; uncertain dates cannot create an invented sequence. Automated provenance and migration tests use fictional records and disposable databases only.

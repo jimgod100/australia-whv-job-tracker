@@ -1,6 +1,14 @@
 # Historical application reconciliation
 
-The first requested Gmail range is the **last 180 days**, selected explicitly on 2 October 2026. Provider evidence must enter ExternalApplicationEvent staging and existing matching/reconciliation before any canonical update. Import time and original occurrence time remain separate. Full available history must require an explicit request and a safe maximum; the forthcoming connector must report truncation, skipped duplicates, matched jobs, created jobs and review queues rather than assume completeness.
+The first requested Gmail range is the **last 180 days**, selected explicitly on 2 October 2026. Sources / Sync supports 30/90/180/365 days, a custom start date and explicit full available scope up to ten years. Each request has a maximum of 2,000 distinct records (default 500). Provider evidence enters ExternalApplicationEvent staging and existing matching/reconciliation before any canonical update. Import time and original occurrence time remain separate. Reaching a record, page or scroll ceiling is partial coverage, not proof of completeness.
+
+## Collection and report semantics
+
+Gmail combines Sent attachment/intent searches, application confirmations and employer-response searches, existing company domains and literal role titles. Previously approved threads from the same verified mailbox are read with the same field mask so archived replies can be included. A one-day query overlap handles calendar boundaries; exact UTC timestamps enforce the requested start and frozen run-start end. The connector allows at most 500 list pages, 50 known threads and the requested distinct-message budget. No raw MIME, body payload or attachment bytes are requested. Duplicate Gmail message IDs are skipped across strategies before another message fetch.
+
+Historical runs stage collection first and reconcile exact dated observations in occurrence order. Unknown dates remain unknown. System reconciliation requires unchanged connector-verified original evidence; an existing event ID with conflicting content cannot gain automatic approval. Explicit application intent plus literal company/title can create a job with unknown location and eligibility. Incomplete metadata remains unmatched. SEEK/Indeed/Backpacker runs cover bounded accessible account history; generic semantic records remain an explicit manual import.
+
+Reports retain every run and evidence association. The aggregate uses each provider's latest historical run and counts distinct matched Job IDs across sources; unmatched evidence is not counted as a discovered unique application. Per-run reports include matched existing jobs, new jobs, automatic approvals, linked lifecycle evidence, needs_review, needs_match, duplicates and limit flags. These counts expose remaining uncertainty rather than claiming every keyword hit is a submitted application.
 
 ## Verified local backup before changes
 

@@ -15,6 +15,7 @@ import {
 const navigation = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/activity", label: "Activity Inbox", icon: Send },
+  { href: "/sync", label: "Sources / Sync", icon: ArrowUpRight },
   { href: "/imports", label: "Import & review", icon: BriefcaseBusiness },
   { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness },
   { href: "/applications", label: "Applications", icon: Send },

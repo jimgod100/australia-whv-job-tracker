@@ -298,13 +298,44 @@ Started `feature/automatic-application-sync` from merged main `b9045b8`. This is
 
 See [automatic-sync.md](automatic-sync.md) for the implemented foundation and remaining connector/runtime/UI/backfill gates. The personal database has not been migrated or backfilled for this new phase. The existing three-service personal Docker stack remains healthy and unchanged. New-worker Docker execution, real background operation and remote CI will be reported when executed; older runs do not prove this branch.
 
+## Automatic worker integration — 3 October 2026 (Asia/Taipei)
+
+The next increment implements four-service Compose scheduling, Gmail multi-strategy historical collection, persistent-browser history connectors, interactive local reauthentication and Sources / Sync. These are actual isolated-runtime results; personal-account backfill and this branch's remote CI remain separate pending gates.
+
+| Check | Actual result |
+| --- | --- |
+| Latest backend suite, SQLite | **133 passed, 7.28s** |
+| Same latest suite, PostgreSQL 16 on 127.0.0.1:25432 | **133 passed, 39.14s** |
+| Ruff lint/format and mypy | Passed; 47 application source files |
+| Frontend Vitest / lint / strict TypeScript / production build | **23 passed**; all checks passed |
+| Fresh disposable four-service Compose project `whv-auto-verify` | Frontend, backend, PostgreSQL and sync-worker healthy; actual builds and startup executed |
+| Fresh migration / `alembic current` / `alembic check` | Head **e32849a5d671**, no schema drift |
+| `scripts/verify_compose.py` | Seed/idempotency, SQL/API/frontend proxy, worker heartbeat and provider initialization passed; data plus synthetic browser profile survived restart, force-recreation and compose down/up without volume deletion |
+| Owned Linux headed Chromium / authentication-viewer fixture | Mandatory VNC password authentication confirmed; temporary control files cleaned; synthetic session cookie survived headless reopening; private profile permissions checked |
+| Chromium against latest rebuilt disposable production Compose | **17 passed, 8.9s**; includes Sources / Sync and authentication UI fixtures |
+| Terraform | fmt/check and validate passed using the installed provider; this attempt at online init timed out reaching registry.terraform.io; remote CI remains a separate gate |
+| Publication/privacy audit before commit | 196 source files and 292 historical blobs scanned; no recognized credential pattern or any of 77 known private credential/mailbox markers found; relative documentation links resolved |
+
+The latest suite additionally covers approved Gmail thread replies, exact UTC range filtering, malformed provider records, and delayed same-URL AJAX pagination. Synthetic provider responses do not log into real accounts. Generated browser screenshots were restored to curated fictional versions before publication. An initial Windows `localhost` database connection stalled; rerunning against explicit IPv4 127.0.0.1 passed, as reported above.
+
+Reproduction uses `.env.example`, never the personal OAuth environment:
+
+```sh
+FRONTEND_PORT=3001 BACKEND_PORT=8001 SYNC_BROWSER_PORT=6081 docker compose --env-file .env.example -p whv-auto-verify up --build -d --wait --wait-timeout 180
+docker compose --env-file .env.example -p whv-auto-verify ps
+TEST_DATABASE_URL=postgresql+psycopg://test:test-only@127.0.0.1:25432/whv_test python -m pytest -q
+E2E_BASE_URL=http://localhost:3001 npm run test:e2e
+```
+
+Run pytest in `backend/` with its development dependencies and Chromium installed; run npm in `frontend/`. PowerShell uses `$env:NAME='value'`. Persistence script requires `COMPOSE_PROJECT_NAME`, `COMPOSE_ENV_FILES`, `COMPOSE_SMOKE_DISPOSABLE=1`, `COMPOSE_SMOKE_API` and `COMPOSE_SMOKE_WEB` matching the disposable project. It includes a repository-owned fictional browser fixture, with no real provider credentials.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
 - JSON export preserves job/application/source content but does not restore database identities, merge relationships, company-only/document metadata or import drafts. Use PostgreSQL backups for full recovery.
 - Matching is designed for personal datasets; batch review scans existing jobs per advertisement. Maximum 100 records per batch. Cross-batch approvals are not globally serialized; SQLite has weaker concurrency guarantees than PostgreSQL.
-- Calendar flags use the API server date; expiry does not verify a live advertisement. Real Gmail OAuth/sync/idempotency/refresh and seven delegated canonical approvals passed. Fourteen captured events remain unmatched; a keyword hit alone is not proof of a submitted application. There is no scraper, feed scheduler or legal-rules engine.
+- Calendar flags use the API server date; expiry does not verify a live advertisement. Earlier real Gmail OAuth/sync/idempotency/refresh and seven delegated canonical approvals passed. The new wider backfill and persistent real-account worker are separate pending verification gates. A keyword hit alone is not proof of a submitted application. The worker visits fixed application-history pages; there is no public-job crawler or legal-rules engine.
 - Two upstream backend test deprecation warnings remain (Starlette/httpx transport and AnyIO alias). Playwright's NO_COLOR/FORCE_COLOR warning does not affect tests.
 - Azure authentication, telemetry instrumentation and live monitoring remain future work. The original optional WebMCP tool is only verified through its mocked registry test.
 

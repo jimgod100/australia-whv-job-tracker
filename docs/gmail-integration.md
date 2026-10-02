@@ -21,6 +21,12 @@ Keep the key stable across restarts. Back up it securely if retaining refresh cr
 
 ## Bounded synchronization
 
+Sources / Sync adds the scheduled Gmail worker and deliberate historical reconciliation. Enable the provider independently; the default interval is 20 minutes. Historical controls provide 30/90/180/365 days, custom dates and explicit full available scope up to ten years, with default 500 and maximum 2,000 distinct messages. Multiple deterministic searches combine Sent attachment/intent, confirmations, responses, existing company domains and role titles. Previously approved same-mailbox threads can add archived replies. Exact UTC boundaries, frozen run-start cutoff, 500 list pages and at most 50 known threads bound the scan. Limit flags appear in the historical report.
+
+Collection completes before historical evidence is reconciled in occurrence order. Only unchanged connector-verified evidence can use the bounded internal system rules. Explicit intent plus complete company/title can create a job with Unknown location/WHV/March suitability and unverified specified work. Ambiguous matches, missing metadata or unsafe transitions stay in Activity Inbox. No raw MIME, message body payload or attachment bytes are requested. Encrypted credential locking is shared with manual sync. Expired authorization stops automatic retries and surfaces a reconnect requirement. See [automatic-sync.md](automatic-sync.md) and [historical-backfill.md](historical-backfill.md).
+
+The paragraphs below describe the retained manual `/gmail/sync` route and its earlier narrow-range verification. They do not claim the wider personal 180-day backfill or scheduled real-account worker has already been verified.
+
 The default first range is 30 days. Buttons provide 30/90-day ranges, or an explicit custom date in the past ten years. A bounded search combines `{in:sent in:inbox}`, an `after:` date and a configurable job-search query. Keyword matches can be unrelated; uncertain evidence requires review.
 
 Each Sync/Continue call examines at most ten messages. When pages remain, continue the current query before changing ranges. The cursor and original start time are retained across app restarts. The last-success time advances only when all pages have been committed. Transient HTTP failures retry at most twice with short backoff; the cursor does not advance on failure. Retrying already committed messages is idempotent.
