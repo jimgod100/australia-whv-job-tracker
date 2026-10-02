@@ -285,6 +285,19 @@ The authenticated GitHub branch page rendered the README, repository-relative do
 
 [Quality #12](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36893275540) passed all four jobs on `c80f513`: real logs show **72 SQLite tests (6.10s)**, **72 PostgreSQL tests (22.45s)**, frontend tests/build/lint/types, additive migration downgrade/re-upgrade, Terraform, Docker seed/persistence and **15 Chromium tests**. The later mailbox-only URL regression raised the local backend total to **73** on both databases; final-head remote checks are linked on PR #1 rather than attributing an older run to a newer commit. No tests were disabled or assertions weakened. The repository remains private, PR #1 remains unmerged, and no unresolved review threads or submitted reviews were present when inspected.
 
+## Automatic-sync foundation — 2 October 2026
+
+Started `feature/automatic-application-sync` from merged main `b9045b8`. This is an incremental implementation checkpoint, not completion of scheduled real-account synchronization. The user selected a 180-day Gmail historical range.
+
+- **104 SQLite tests passed (6.72s)** and **104 PostgreSQL 16 tests passed (36.64s)** against isolated databases, including deterministic automatic transitions, blocked regression/ambiguity/conflicting facts, cross-provider single-milestone linking, internal system provenance, scheduler leases/restart/backoff/auth-expiry, API range validation and migration preservation. Existing tests were retained.
+- Frontend **20 tests passed**; lint and strict TypeScript passed. System approvals render as System automation rather than User or unknown legacy review.
+- Ruff lint/format and mypy passed (36 application source files). The scheduler's SQLite lease test exposed Python-side naive/aware comparison; SQLAlchemy fetch-based update synchronization fixed it without weakening assertions.
+- A fresh disposable PostgreSQL database passed upgrade/head/current/check → downgrade to `a812c4e7b901` → re-upgrade/check, with no schema drift. SQLite regression verifies that downgrade refuses existing system approvals instead of erasing their provenance.
+- An ACL-protected external PostgreSQL custom-format backup was created and successfully restored into a separate PostgreSQL 16 database. Restored head/counts matched the unchanged personal source; see [historical-backfill.md](historical-backfill.md).
+- The user-provided authenticated Backpacker Applications page showed 11 visible account-history records. Sent, Viewed and Deleted were distinct, with local dates/application/job IDs but no company or timezone. Real adapter import and persistent-session scheduling remain to be implemented/verified.
+
+See [automatic-sync.md](automatic-sync.md) for the implemented foundation and remaining connector/runtime/UI/backfill gates. The personal database has not been migrated or backfilled for this new phase. The existing three-service personal Docker stack remains healthy and unchanged. New-worker Docker execution, real background operation and remote CI will be reported when executed; older runs do not prove this branch.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.

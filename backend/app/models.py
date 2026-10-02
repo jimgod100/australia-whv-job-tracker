@@ -227,6 +227,8 @@ class ExternalApplicationEvent(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_actor: Mapped[str | None] = mapped_column(String(20))
     review_note: Mapped[str | None] = mapped_column(String(1000))
+    automation_rule: Mapped[str | None] = mapped_column(String(100))
+    automation_version: Mapped[int | None] = mapped_column()
     resulting_application_event_id: Mapped[str | None] = mapped_column(
         ForeignKey("application_events.id")
     )
@@ -237,7 +239,12 @@ class ExternalApplicationEvent(Base):
     __table_args__ = (
         UniqueConstraint("provider", "provider_event_id"),
         CheckConstraint(
-            "review_actor IS NULL OR review_actor IN ('user', 'delegated_agent')",
+            "review_actor IS NULL OR review_actor IN ('user', 'delegated_agent', 'system')",
             name="ck_external_review_actor",
+        ),
+        CheckConstraint(
+            "review_actor IS NULL OR review_actor != 'system' OR "
+            "(automation_rule IS NOT NULL AND automation_version IS NOT NULL AND automation_version = 1)",
+            name="ck_external_system_rule",
         ),
     )

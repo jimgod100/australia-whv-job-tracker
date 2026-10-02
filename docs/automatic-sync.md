@@ -1,0 +1,29 @@
+# Automatic application synchronization
+
+Implementation continues on `feature/automatic-application-sync`, based on merged main `b9045b8`. The requested end state is scheduled Gmail and persistent-browser application-history sync, with safe canonical updates and observable reconciliation. This document distinguishes the implemented foundation from ongoing connector/runtime work.
+
+## Implemented reconciliation boundary
+
+Connector-verified inputs use the existing ExternalApplicationEvent staging, deterministic matching and append-only ApplicationEvent path. Public imports remain proposals. Public approval endpoints accept user/delegated-agent actors; they cannot claim `system`. The internal system decision records a rule identifier/version on external evidence and immutable canonical history, with database constraints requiring rule provenance.
+
+Safe transitions are Not reviewed/Interested/Preparing → Applied; Applied/Follow-up → Interview; Applied/Follow-up/Interview → Rejected or Offer. Terminal states cannot regress automatically. Exact provider identity, explicit intent, one deterministic job match, consistent metadata, exact occurrence date and nonconflicting fields are required. Replies without new application intent, missing dates, approximate/ambiguous matches and stale/conflicting states remain in Activity Inbox. An earlier response date is preserved when a later response advances the lifecycle.
+
+Complete explicit application metadata may create a job through the existing job service. Missing company/title stays unmatched. Unknown location/state/country stay Unknown, and WHV acceptance stays unknown; specified work stays Unclear / requires verification and March suitability stays Unknown. Automation never establishes visa eligibility.
+
+The existing `resulting_application_event_id` foreign key already supports multiple external records pointing to one canonical milestone. Same-status evidence links only to a verified same-date event; no prior ApplicationEvent is rewritten and no additional logical transition is emitted. PostgreSQL advisory transaction locking serializes worker reconciliation across providers.
+
+## Scheduling foundation
+
+SyncSourceState and SyncRun persist health, attempts, successes, sanitized failures, counters, requested historical scope and page cursor. Atomic ten-minute provider leases prevent concurrent ownership; an expired lease resumes the same run/cursor after a worker failure. Provider failures back off with a 24-hour ceiling and do not block other providers. Login-required, expired-session and CAPTCHA failures require interactive recovery instead of endless retry.
+
+Default intervals: Gmail 20 minutes, SEEK/Indeed 180 minutes, Backpacker 360 minutes. Environment flags initialize each provider independently; new sources start disabled by default. The local `/sync/sources` and `/sync/runs` APIs expose operational information without credentials or lease ownership. Explicit historical requests enforce a ten-year date maximum and a 2,000-record request ceiling; connector processing must enforce that budget.
+
+Migration `c94e18b276a0` follows `a812c4e7b901`. Legacy review fields remain unchanged. A downgrade refuses to run if system-approved evidence exists because the earlier schema cannot represent that provenance truthfully. Use a verified pre-upgrade backup rather than relabeling system approvals.
+
+## Work still required before enabling personal automatic sync
+
+Persistent local-browser connectors, interactive reauthentication launch, the long-running Compose worker, bounded multi-strategy Gmail historical scanning, Sources / Sync UI and a completeness report are the next implementation steps. End-to-end personal backfill and scheduled real-account operation are not yet claimed working. No personal migration/backfill has been performed at this checkpoint. CI and full production runtime validation will run against the completed worker integration.
+
+The user selected **180 days** for the first Gmail historical reconciliation. Authenticated Backpacker account history was observed on 2 October 2026: 11 visible application rows with Sent, Viewed and Deleted statuses, application/job IDs and full local date strings. Company was absent and timezone unspecified. Deleted is not an employer rejection; no company or timezone will be inferred. The current visible Codex browser session is not assumed transferable to a persistent Playwright profile; no cookies or hidden session data were copied.
+
+“Automatic” does not mean arbitrary. Only deterministic high-confidence evidence may change canonical state without manual review.

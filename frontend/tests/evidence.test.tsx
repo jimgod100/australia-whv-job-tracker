@@ -182,6 +182,7 @@ describe("External evidence review", () => {
 
 it.each([
   ["delegated_agent", "Delegated agent"],
+  ["system", "System automation"],
   ["legacy_unknown", "Reviewer unknown (legacy)"],
 ] as const)("renders %s without claiming a personal click", (actor, label) => {
   render(

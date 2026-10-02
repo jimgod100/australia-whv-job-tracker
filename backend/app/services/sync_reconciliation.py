@@ -1,0 +1,294 @@
+"""Deterministic reconciliation for connector-verified evidence; no provider writes here."""
+
+import re
+from datetime import UTC, date
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.evidence_schemas import ExternalEventInput
+from app.models import Application, ApplicationEvent, ExternalApplicationEvent, Job, now
+from app.schemas import JobInput
+from app.services.application_evidence import approve_event, capture_snapshot, stage_event
+from app.services.duplicates import normalize, normalize_title
+from app.services.evidence_matching import match_event
+from app.services.jobs import create_job
+from app.services.system_review import SystemApprovalDecision
+
+SAFE_FROM = {
+    "Applied": {"Not reviewed", "Interested", "Preparing"},
+    "Interview": {"Applied", "Follow-up"},
+    "Rejected": {"Applied", "Follow-up", "Interview"},
+    "Offer": {"Applied", "Follow-up", "Interview"},
+}
+DATE_FIELDS = {"Applied": "applied_at", "Rejected": "rejection_date", "Offer": "offer_date"}
+
+
+def explicit_intent(event: ExternalApplicationEvent) -> bool:
+    if event.direction == "platform":
+        return event.source_type in {"platform_application", "rejection"} and bool(
+            event.proposed_status
+        )
+    if event.direction == "incoming":
+        return event.source_type in {
+            "application_confirmation",
+            "interview_invitation",
+            "rejection",
+            "offer",
+        } and bool(event.proposed_status)
+    if event.direction == "outgoing":
+        if re.match(r"^(?:re|fw|fwd)\s*:", event.subject, re.IGNORECASE):
+            return False
+        return event.proposed_status == "Applied" and bool(
+            re.search(
+                r"\b(?:i am applying|i would like to apply|apply for the|application for)\b",
+                f"{event.subject} {event.evidence_excerpt}",
+                re.IGNORECASE,
+            )
+        )
+    return False
+
+
+def has_provider_identity(event: ExternalApplicationEvent) -> bool:
+    if event.provider == "gmail":
+        return bool(re.fullmatch(r"[a-f0-9]{20}:[a-zA-Z0-9_-]{1,100}", event.provider_event_id))
+    return event.provider in {"seek", "indeed", "backpacker_jobboard", "company_site"} and bool(
+        event.provider_event_id and event.direction == "platform"
+    )
+
+
+def verified_match(event: ExternalApplicationEvent, job: Job, *, created_job: bool) -> bool:
+    if event.match_confidence != "High" or len(event.candidate_job_ids) != 1:
+        return False
+    if event.raw_metadata.get("company") and normalize(event.raw_metadata["company"]) != normalize(
+        job.company
+    ):
+        return False
+    if (
+        event.raw_metadata.get("title")
+        and normalize_title(event.raw_metadata["title"]) != job.normalized_title
+    ):
+        return False
+    if created_job:
+        return True  # No candidates and explicit complete metadata checked before creation.
+    if event.provider == "gmail":
+        if event.direction == "outgoing":
+            return "Same thread as previously approved evidence" in event.match_reasons or (
+                "Company exact normalized match" in event.match_reasons
+                and "Title exact normalized match" in event.match_reasons
+            )
+        return "Same thread as previously approved evidence" in event.match_reasons or (
+            "Employer email domain matches company website" in event.match_reasons
+            and "Title exact normalized match" in event.match_reasons
+        )
+    external_id = event.raw_metadata.get("external_job_id")
+    return bool(external_id) and any(
+        source.external_job_id == external_id
+        and source.source.casefold().replace(" ", "_") == event.provider
+        for source in job.sources
+    )
+
+
+def conflict_reason(event: ExternalApplicationEvent, app: Application) -> str | None:
+    status = event.proposed_status
+    if not status:
+        return "No explicit lifecycle transition"
+    if app.status != status and app.status not in SAFE_FROM.get(status, set()):
+        return "Incoming state conflicts with or regresses the canonical application"
+    if not event.occurred_at and not event.raw_metadata.get("application_date"):
+        return "No exact occurrence date for chronological reconciliation"
+    occurred = (
+        event.occurred_at.date()
+        if event.occurred_at
+        else date.fromisoformat(event.raw_metadata["application_date"])
+    )
+    # Future interview dates are planned appointments, not a later completed transition.
+    for field in ("applied_at", "rejection_date", "offer_date", "response_date"):
+        current = getattr(app, field)
+        if current and current > occurred:
+            return "Evidence predates a later recorded application milestone"
+    for field, proposed in event.proposed_fields.items():
+        current = getattr(app, field)
+        if field == "response_date" and current is not None:
+            continue  # Preserve the first response date; a later reply is separate evidence.
+        normalized = current.isoformat() if isinstance(current, date) else current
+        if current is not None and normalized != proposed:
+            return "Evidence conflicts with an existing application field"
+    return None
+
+
+def lifecycle_event(
+    db: Session, event: ExternalApplicationEvent, app: Application
+) -> ApplicationEvent | None:
+    """Link only the same dated milestone; do not edit the prior immutable event."""
+    date_field = DATE_FIELDS.get(app.status)
+    occurred = (
+        event.occurred_at.date().isoformat()
+        if event.occurred_at
+        else event.raw_metadata.get("application_date")
+    )
+    canonical_date = (
+        getattr(app, date_field).isoformat() if date_field and getattr(app, date_field) else None
+    )
+    for history in db.scalars(
+        select(ApplicationEvent)
+        .where(ApplicationEvent.application_id == app.id, ApplicationEvent.status == app.status)
+        .order_by(ApplicationEvent.created_at.desc(), ApplicationEvent.id.desc())
+    ):
+        recorded = history.changes.get("external_evidence", {}).get("occurred_at")
+        recorded_date = recorded[:10] if recorded else canonical_date
+        if recorded_date and recorded_date == occurred:
+            return history
+    return None
+
+
+def mark_approved(event: ExternalApplicationEvent, history: ApplicationEvent, rule: str) -> None:
+    event.resulting_application_event_id = history.id
+    event.review_status = "approved"
+    event.review_actor = "system"
+    event.review_note = f"Automatically reconciled by rule {rule}"
+    event.automation_rule = rule
+    event.automation_version = 1
+    event.reviewed_at = now()
+    event.revision += 1
+
+
+def reconcile_verified_event(
+    db: Session, data: ExternalEventInput, *, allow_job_creation: bool = True
+) -> dict:
+    """Caller must be a verified local connector, never the public import endpoint.
+
+    Serializes reconciliation on PostgreSQL so simultaneous providers cannot create
+    separate canonical transitions or duplicate jobs. The transaction owner commits.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(824726190)"))
+    event, created = stage_event(db, data)
+    db.refresh(event, with_for_update=True)
+    result = {
+        "created": int(created),
+        "duplicates": int(not created),
+        "jobs_created": 0,
+        "auto_approved": 0,
+        "linked": 0,
+        "matched": 0,
+        "needs_match": 0,
+        "needs_review": 0,
+    }
+    if event.review_status in {"approved", "dismissed"}:
+        return result
+    if not created:
+        event.revision += 1  # Invalidate an open review before refreshing its match/snapshot.
+    # A manually staged identifier must not override a later connector's original evidence.
+    for field in (
+        "subject",
+        "direction",
+        "raw_metadata",
+        "evidence_excerpt",
+        "source_url",
+        "provider_thread_id",
+        "occurred_at",
+    ):
+        incoming = (
+            data.raw_metadata.model_dump(mode="json")
+            if field == "raw_metadata"
+            else getattr(data, field)
+        )
+        stored = getattr(event, field)
+        if field == "occurred_at":
+            stored = stored.replace(tzinfo=UTC) if stored and stored.tzinfo is None else stored
+        if stored != incoming:
+            event.review_status = "needs_review"
+            event.match_reasons = [
+                *event.match_reasons,
+                "Stored evidence differs from verified connector observation",
+            ]
+            result["needs_review"] = 1
+            return result
+    match_event(db, event)
+    capture_snapshot(db, event)
+    job_created = False
+    if (
+        allow_job_creation
+        and not event.candidate_job_ids
+        and event.proposed_status == "Applied"
+        and has_provider_identity(event)
+        and explicit_intent(event)
+        and event.raw_metadata.get("company")
+        and event.raw_metadata.get("title")
+    ):
+        create_job(
+            db,
+            JobInput(
+                company=event.raw_metadata["company"],
+                title=event.raw_metadata["title"],
+                location=event.raw_metadata.get("location") or "Unknown",
+                state="Unknown",
+                country="Unknown",
+                source=event.provider,
+                source_url=event.source_url,
+                external_job_id=event.raw_metadata.get("external_job_id"),
+                description="Created from explicit application evidence; advertisement details unverified.",
+                raw_advertisement=event.evidence_excerpt,
+            ),
+            commit=False,
+        )
+        result["jobs_created"] = 1
+        job_created = True
+        match_event(db, event)
+        capture_snapshot(db, event)
+    job = db.get(Job, event.matched_job_id) if event.matched_job_id else None
+    if not job:
+        result["needs_match"] = 1
+        return result
+    app = db.scalar(
+        select(Application).where(Application.id == job.application.id).with_for_update()
+    )
+    assert app is not None
+    result["matched"] = 1
+    reason = None
+    if not has_provider_identity(event) or not explicit_intent(event):
+        reason = "Provider identity or explicit application intent is insufficient for automation"
+    elif not verified_match(event, job, created_job=job_created):
+        reason = "Match lacks a unique deterministic provider identity"
+    else:
+        reason = conflict_reason(event, app)
+    if reason:
+        event.review_status = "needs_review"
+        event.match_reasons = [*event.match_reasons, reason]
+        result["needs_review"] = 1
+        return result
+    assert event.proposed_status is not None
+    rule = f"{event.provider}_exact_{event.proposed_status.lower()}_v1"
+    if app.status == event.proposed_status:
+        existing = lifecycle_event(db, event, app)
+        if existing:
+            mark_approved(event, existing, f"{event.provider}_same_milestone_v1")
+            result["linked"] = 1
+        else:
+            event.review_status = "needs_review"
+            event.match_reasons = [
+                *event.match_reasons,
+                "Same state without a verifiable same-date canonical event",
+            ]
+            result["needs_review"] = 1
+        return result
+    capture_snapshot(db, event)
+    fields = {
+        key: value
+        for key, value in event.proposed_fields.items()
+        if key != "response_date" or app.response_date is None
+    }
+    approve_event(
+        db,
+        event,
+        SystemApprovalDecision(
+            revision=event.revision,
+            status=event.proposed_status,
+            fields=fields,
+            automation_rule=rule,
+            review_note=f"Automatically approved by rule {rule}",
+        ),
+    )
+    result["auto_approved"] = 1
+    return result

@@ -36,7 +36,7 @@ class JobInput(InputModel):
     location: str = Field(min_length=1, max_length=200)
     region: str = Field(default="", max_length=100)
     suburb: str | None = Field(default=None, max_length=100)
-    state: str = Field(default="SA", pattern="^(SA|WA|NT|QLD|NSW|VIC|TAS|ACT)$")
+    state: str = Field(default="SA", pattern="^(SA|WA|NT|QLD|NSW|VIC|TAS|ACT|Unknown)$")
     postcode: str | None = Field(default=None, pattern=r"^\d{4}$")
     country: str = Field(default="Australia", max_length=100)
     source: str = Field(default="manual", min_length=1, max_length=100)

@@ -12,6 +12,7 @@ from app.serialization import record
 from app.services.evidence_matching import match_event
 from app.services.evidence_proposals import propose
 from app.services.gmail_links import display_url
+from app.services.system_review import SystemApprovalDecision
 
 APP_FIELDS = set(ApplicationInput.model_fields)
 EVIDENCE_FIELDS = APP_FIELDS - {"status", "notes", "follow_up_date"}
@@ -98,7 +99,11 @@ def match_manually(db: Session, event: ExternalApplicationEvent, job_id: str) ->
     event.revision += 1
 
 
-def approve_event(db: Session, event: ExternalApplicationEvent, decision: ApprovalDecision) -> None:
+def approve_event(
+    db: Session,
+    event: ExternalApplicationEvent,
+    decision: ApprovalDecision | SystemApprovalDecision,
+) -> None:
     require_reviewable(event)
     if not event.matched_application_id:
         raise HTTPException(422, "Match a job before approving")
@@ -153,11 +158,18 @@ def approve_event(db: Session, event: ExternalApplicationEvent, decision: Approv
         "review_actor": decision.review_actor,
         "review_note": decision.review_note,
         "description": (
-            "External evidence approved by delegated agent under explicit user authorization."
+            "External evidence automatically approved by a deterministic system rule."
+            if decision.review_actor == "system"
+            else "External evidence approved by delegated agent under explicit user authorization."
             if decision.review_actor == "delegated_agent"
             else "External evidence approved by user."
         ),
     }
+    if isinstance(decision, SystemApprovalDecision):
+        event.automation_rule = decision.automation_rule
+        event.automation_version = decision.automation_version
+        changes["external_evidence"]["automation_rule"] = decision.automation_rule
+        changes["external_evidence"]["automation_version"] = decision.automation_version
     history = ApplicationEvent(application_id=app.id, status=app.status, changes=changes)
     db.add(history)
     db.flush()

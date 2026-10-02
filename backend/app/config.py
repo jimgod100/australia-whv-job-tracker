@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,15 @@ class Settings(BaseSettings):
     gmail_redirect_uri: str = "http://localhost:3000/gmail/callback"
     gmail_token_key: str = ""
     gmail_storage_path: str = "/home/tracker/.local/share/whv/gmail.enc"
+    sync_gmail_enabled: bool = False
+    sync_seek_enabled: bool = False
+    sync_indeed_enabled: bool = False
+    sync_backpacker_enabled: bool = False
+    sync_gmail_interval_minutes: int = Field(default=20, ge=5, le=1440)
+    sync_seek_interval_minutes: int = Field(default=180, ge=60, le=10080)
+    sync_indeed_interval_minutes: int = Field(default=180, ge=60, le=10080)
+    sync_backpacker_interval_minutes: int = Field(default=360, ge=60, le=10080)
+    sync_browser_path: str = "/home/tracker/.local/share/browser-sessions"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
