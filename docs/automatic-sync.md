@@ -22,6 +22,8 @@ Migration `c94e18b276a0` follows `a812c4e7b901`; `e32849a5d671` adds run-evidenc
 
 ## Provider collection and local authentication
 
+Sync now resumes an existing queued/running/failed run with its original scope, message budget and committed cursor. It does not replace an interrupted historical backfill with a new manual run. An explicit different historical range is rejected while that run remains unfinished. A manual retry can request an immediate attempt; ordinary scheduled failures retain provider backoff, and reauthentication-required sources cannot be retried until reconnected.
+
 Gmail uses the existing encrypted credential store and OS operation lock. Historical runs collect bounded pages before dated evidence is reconciled chronologically. Platform runs navigate only fixed account-history URLs, reuse repository DOM adapters, and stop on login redirects, active challenges or unfamiliar markup. Pagination, scrolling and record budgets are bounded; ceilings appear as partial coverage rather than a completeness claim. Generic semantic history remains an explicit manual import because no generic account URL is configured.
 
 Each job board has its own persistent Chromium profile in the private `browser_sessions` volume outside source directories. Sessions are never copied from another browser. On native Windows, authentication opens a visible Chromium window. Docker uses an isolated Xvfb desktop, password-protected x11vnc and a noVNC viewer bound to host loopback port 6080. The random viewer password is short-lived, stored only in private control files and passed in a URL fragment rather than an HTTP query. Clipboard integration and browser password saving are disabled. Changing the viewer port requires setting `SYNC_BROWSER_PORT` consistently.

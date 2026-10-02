@@ -78,7 +78,11 @@ def test_capture_batches_all_visible_records_without_silent_truncation(browser: 
 
 @pytest.mark.parametrize(
     ("html", "code"),
-    [('<input type="password">', "session_expired"), ("<h1>Verify you are human</h1>", "captcha")],
+    [
+        ('<input type="password">', "session_expired"),
+        ("<h1>Verify you are human</h1>", "captcha"),
+        ("<h1>Performing security verification</h1><iframe></iframe>", "captcha"),
+    ],
 )
 def test_active_auth_challenge_stops_processing(browser: Browser, html: str, code: str) -> None:
     page = page_at(browser, "seek", html)

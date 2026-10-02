@@ -129,6 +129,8 @@ def validate_history(page: Page, provider: str) -> None:
         marker in text.casefold()
         for marker in (
             "verify you are human",
+            "performing security verification",
+            "verifying you are human",
             "checking your browser",
             "unusual traffic",
             "complete the captcha",

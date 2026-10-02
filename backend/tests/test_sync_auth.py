@@ -55,6 +55,7 @@ def test_ephemeral_viewer_password_stays_in_private_file_and_url_fragment(
     viewer = urlsplit(result.json()["viewer_url"])
     assert viewer.hostname == "localhost" and viewer.query == ""
     assert parse_qs(viewer.fragment)["password"] == ["fixture-viewer-password"]
+    assert parse_qs(viewer.fragment)["scale"] == ["true"]
     assert "password" not in SyncAuthSession.__table__.columns
     assert client.get("/sync/authentication-current").json()["id"] == identifier
     assert control_path(identifier).is_file()

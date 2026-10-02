@@ -139,3 +139,35 @@ def test_api_range_enable_and_no_duplicate_queued_runs(client: TestClient) -> No
     assert client.post("/sync/sources/gmail/run", json={"since": "1900-01-01"}).status_code == 422
     assert client.patch("/sync/sources/unknown", json={"enabled": True}).status_code == 422
     assert client.post("/sync/sources/gmail/run", json={"max_records": 2001}).status_code == 422
+
+
+def test_manual_retry_resumes_failed_history_without_losing_scope_or_progress(
+    client: TestClient, session: Session
+) -> None:
+    client.patch("/sync/sources/gmail", json={"enabled": True})
+    since = (datetime.now(UTC).date() - timedelta(days=180)).isoformat()
+    created = client.post(
+        "/sync/sources/gmail/run", json={"since": since, "historical": True, "max_records": 2000}
+    ).json()
+    run = session.get(SyncRun, created["id"])
+    run.status = "failed"
+    run.error_code = "network_unavailable"
+    run.finished_at = CLOCK
+    run.cursor = {"max_records": 2000, "seen_ids": ["fixture-message"], "query_index": 3}
+    run.counts = {"seen": 10, "created": 10}
+    source = session.get(SyncSourceState, "gmail")
+    source.next_run_at = datetime.now(UTC) + timedelta(hours=1)
+    session.commit()
+    retry = client.post("/sync/sources/gmail/run", json={}).json()
+    assert retry["id"] == created["id"] and retry["status"] == "queued"
+    assert retry["since"] == since and retry["kind"] == "historical"
+    assert retry["cursor"] == run.cursor and retry["counts"] == {"seen": 10, "created": 10}
+    assert retry["finished_at"] is None
+    assert len(client.get("/sync/runs").json()["items"]) == 1
+    assert (
+        client.post(
+            "/sync/sources/gmail/run",
+            json={"since": (datetime.now(UTC).date() - timedelta(days=90)).isoformat()},
+        ).status_code
+        == 409
+    )

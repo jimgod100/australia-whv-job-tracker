@@ -102,13 +102,14 @@ def request_run(provider: SyncProvider, data: RunRequest, db: DB) -> dict:
             422, "Platform history uses its accessible records; date ranges apply to Gmail"
         )
     existing = db.scalar(
-        select(SyncRun).where(
-            SyncRun.provider == provider, SyncRun.status.in_(["queued", "running"])
-        )
+        select(SyncRun)
+        .where(SyncRun.provider == provider, SyncRun.status.in_(["queued", "running", "failed"]))
+        .order_by(SyncRun.created_at.desc(), SyncRun.id.desc())
+        .limit(1)
     )
     if existing:
         historical = bool(data.since or data.historical)
-        if (
+        if (data.since or data.historical) and (
             existing.since != data.since
             or historical != (existing.kind == "historical")
             or existing.cursor.get("max_records", 500) != data.max_records
@@ -116,6 +117,14 @@ def request_run(provider: SyncProvider, data: RunRequest, db: DB) -> dict:
             raise HTTPException(
                 409, "Finish the active provider run before changing its historical range"
             )
+        # Sync now resumes the existing scope, budget and committed cursor.
+        # A transient failure must not strand history behind a new manual run.
+        if existing.status == "failed":
+            existing.status = "queued"
+            existing.finished_at = None
+        source.next_run_at = now()
+        db.commit()
+        db.refresh(existing)
         return record(existing)
     run = SyncRun(
         provider=provider,

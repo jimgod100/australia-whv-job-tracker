@@ -76,7 +76,7 @@ def authentication_status(identifier: UUID, db: DB, response: Response) -> dict:
                 settings.sync_auth_viewer_url
                 + "#"
                 + urlencode(
-                    {"autoconnect": "true", "resize": "scale", "password": control["password"]}
+                    {"autoconnect": "true", "scale": "true", "password": control["password"]}
                 )
             )
     return {
