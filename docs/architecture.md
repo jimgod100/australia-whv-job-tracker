@@ -9,7 +9,13 @@ flowchart LR
   ORM --> DB[(PostgreSQL)]
   Manual[URL / text / CSV / JSON] --> Review[Persistent import review queue]
   Review --> API
-  Future[Future feed / email adapters] -. reviewed events .-> Services
+  Gmail[Gmail readonly Sent / Inbox] --> Evidence[Persistent external proposals]
+  Platforms[Visible platform adapters] --> Evidence
+  GPT[ChatGPT recommendation JSON] --> Review
+  Evidence --> Matching[Deterministic matching + candidate reasons]
+  Matching --> Human[Explicit human approval]
+  Human --> Services
+  Services --> History[Immutable application events]
 ```
 
 The Next.js frontend uses reusable feature components. FastAPI owns validation and all business rules. SQLAlchemy issues parameterized queries. Alembic owns the schema; application startup never calls create_all. SQLite is an optional development/test fallback, not the production target.
@@ -22,7 +28,7 @@ March suitability is a transparent user classification with a mandatory explanat
 
 Initial duplicate detection combines canonical URLs, source-scoped external IDs, normalized titles, company/location similarity and posting date context. A personal-scale candidate scan favors recall over indexing complexity. At larger scale, use PostgreSQL pg_trgm candidate retrieval and a background review queue. Source URLs and IDs are intentionally not globally unique: preserving duplicate submissions is a requirement; evidence indexes support later retrieval. Company normalized names, source names and application job IDs are unique.
 
-Raw copied advertisements are stored as text and never interpreted as HTML or executable instructions. The ingestion boundary does no network fetching. Future email adapters return proposed, idempotent events keyed by provider message ID; uncertain matches must be reviewed before applying status changes.
+Raw copied advertisements are stored as text and never interpreted as HTML or executable instructions. Job ingestion does no network fetching. Gmail alone calls fixed Google OAuth/API endpoints with read-only permissions. External evidence is keyed by provider identity, sanitized, matched and reviewed before canonical changes. Original evidence and prior history remain immutable; concurrency revisions and application snapshots prevent approving stale proposals. See [application evidence](application-evidence.md), [Gmail integration](gmail-integration.md) and [platform capture](platform-import.md).
 
 Local deployment is single-user and loopback-only. Hosted mode requires a server-side API token and a separate user-access gate on the frontend (Azure Container Apps built-in authentication); never expose the local frontend as a public unauthenticated service. The proxy prevents cross-origin browser mutations, but is not a replacement for authentication. The cloud configuration must remain closed until identity is configured.
 
@@ -53,7 +59,7 @@ The optional WebMCP `list_saved_jobs` tool is read-only and uses the same API as
 
 Search is a case-insensitive, escaped title/company/location substring. Filters include state, region, postcode, category, source (including retained sources), tri-state WHV, specified work, March fit, priority, application status, posted/discovered date ranges and archive state. `submitted=true` includes all jobs with an applied date; `offers=true` includes Offer and Accepted, matching dashboard links. Sort values are `newest`, `oldest`, `priority`, `suitability` and `applied`. Pages start at 1 and allow 1–100 records.
 
-Known client errors return 404, 409 or a sanitized 422 field/message list. Unexpected errors return a generic 500 response and are logged on the server. URLs must be HTTP(S), without embedded credentials. The API does not retrieve these URLs.
+Known client errors return 404, 409 or a sanitized 422 field/message list. Unexpected errors return a generic 500; only the exception class is logged, avoiding SQL/mailbox/token payloads. URLs must be HTTP(S), without embedded credentials. The API does not retrieve source/job URLs.
 
 
 ## Infrastructure validation boundary
@@ -68,7 +74,7 @@ The additive migration `1a09a2fe3a73` follows `c575b5caae34`; the original schem
 
 `import_parser.py` performs offline, deterministic extraction. `import_review.py` validates partial drafts and checks existing jobs (including archived records) and pending batch peers. `import_api.py` handles staging, edits and transactional decisions. `import_history.py` handles optional export restoration. Existing job creation now supports joining the caller's transaction; ordinary job CRUD behavior is unchanged.
 
-Review is separate from ingestion. Unknown facts remain absent, and imported legal eligibility claims never become assessments automatically. A batch retains the exact CSV/text/export even when a per-row CSV original is represented as JSON. User corrections never replace the captured original. HTTP requests remain bounded; no new dependency, LLM service, credentials or scraping is required.
+Review is separate from ingestion. Unknown facts remain absent, and imported legal eligibility claims never become assessments automatically. A batch retains the exact CSV/text/export even when a per-row CSV original is represented as JSON. User corrections never replace the captured original. The job-advertisement parser remains local and deterministic, without an LLM service, credentials or scraping. The separate optional Gmail adapter uses supported Google APIs and server-side encrypted credentials.
 
 PostgreSQL locks the batch during approval and each item during editing. Approval refreshes each item before checking its revision. Completed items are skipped on retry, preventing duplicate jobs within a batch; independent submissions still go through matching review. Errors roll back all decisions in a request. SQLite is a development fallback and does not provide PostgreSQL's row-lock concurrency guarantees. Cross-batch simultaneous approvals are not globally serialized; normal duplicate review remains available.
 

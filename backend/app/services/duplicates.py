@@ -29,6 +29,11 @@ def canonical_url(url: str | None) -> str | None:
         parts = urlsplit(url)
     except ValueError:
         return None
+    # Gmail identifies a message in the fragment. Removing it makes every
+    # message in one mailbox look like the same source advertisement.
+    fragment = parts.fragment if parts.hostname == "mail.google.com" else ""
+    if parts.hostname == "mail.google.com" and not fragment:
+        return None
     query = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
@@ -40,16 +45,16 @@ def canonical_url(url: str | None) -> str | None:
             parts.netloc.lower(),
             parts.path.rstrip("/"),
             urlencode(sorted(query)),
-            "",
+            fragment,
         )
     )
 
 
 def matching_reasons(job: Job, candidate: Job) -> list[str]:
     reasons: list[str] = []
-    job_urls = {canonical_url(job.source_url)} | {s.canonical_url for s in job.sources}
+    job_urls = {canonical_url(job.source_url)} | {canonical_url(s.url) for s in job.sources}
     other_urls = {canonical_url(candidate.source_url)} | {
-        s.canonical_url for s in candidate.sources
+        canonical_url(s.url) for s in candidate.sources
     }
     if (job_urls & other_urls) - {None}:
         reasons.append("Same canonical source URL (tracking parameters ignored)")

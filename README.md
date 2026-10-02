@@ -10,6 +10,11 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 ## Features
 
+- Activity Inbox for external application proposals, manual matching, explicit approval/dismissal and safe batch review.
+- Opt-in Gmail read-only OAuth adapter: bounded Sent/Inbox sync, encrypted server credentials, idempotent proposals and historical backfill. Real OAuth, a narrow Sent/Inbox sync, duplicate protection, refresh after restart and seven delegated approvals have been verified locally; see the validation report for the verification boundaries.
+- Visible application-history capture extension with isolated SEEK, Indeed, Backpacker Job Board and generic adapters; JSON handoff for review. Authenticated SEEK/Indeed visible DOM and local adapter replay have been verified; live extension-popup operation and authenticated Backpacker history remain unverified.
+- Versioned ChatGPT Daily Search JSON ingestion through Import & review.
+- Job evidence timeline linking approved external records to immutable canonical application events.
 - Persistent import review queue for URLs, pasted/multiple advertisements, CSV and JSON job exports.
 - Conservative extraction, editable drafts, missing/conflicting fact warnings and atomic batch approval.
 - Duplicate-aware import or evidence attachment, with previous application/rejection context.
@@ -27,10 +32,19 @@ Working Holiday job searches span job boards, copied social posts and employer p
 
 [Import formats, examples and review guide](docs/importing.md). Job exports retain original information; they are not full database backups.
 
+**External source ≠ canonical state.** Emails, platform statuses and recommendations are proposals. Read [application evidence and approval](docs/application-evidence.md), [Gmail setup/privacy](docs/gmail-integration.md) and [visible platform capture](docs/platform-import.md). No automatic applications, email sending or mailbox mutation is implemented. Keep this personal application on loopback until real hosted user authentication is added.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
+  Gmail[Gmail Sent / Inbox] --> Queue[External evidence / import queue]
+  Platforms[Visible platform capture] --> Queue
+  GPT[ChatGPT Daily Search] --> Queue
+  Queue --> Match[Deterministic matching]
+  Match --> Review[Human review]
+  Review --> State[Job + Application]
+  State --> Events[Immutable application events]
   Web[Next.js / React] --> Proxy[Same-origin API proxy]
   Proxy --> API[FastAPI]
   API --> Services[Domain services]
@@ -56,6 +70,8 @@ docker compose up --build
 ```
 
 On Windows PowerShell, use `Copy-Item .env.example .env`. Open `http://localhost:3000`. The API container applies migrations before starting; health checks hold the frontend until the API is ready. Containers run as non-root except the official database image. Data lives in `postgres_data`.
+
+Gmail is disabled by default. Optional encrypted credentials/sync state use the separate `gmail_credentials` volume. Neither volume should be deleted during normal restarts. See [Gmail integration](docs/gmail-integration.md) before supplying OAuth configuration.
 
 Optional demo data:
 
@@ -129,7 +145,7 @@ npm run test:e2e
 
 Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
-Verified locally and in GitHub Actions: **40 backend tests on SQLite and 40 on PostgreSQL 16; 11 frontend tests; 7 Chromium workflows**. Production Docker Compose execution passed on both Windows/WSL2 and the GitHub Linux runner, including all three health checks, migrations, seed idempotency and retained data after restart/recreation/down-up. Lint, type checks, formatting, production build and Terraform validation passed. See the validation report for dated commands and results; Azure deployment has not been attempted.
+The previous infrastructure baseline passed local and remote CI with 40 backend tests on SQLite/PostgreSQL, 11 frontend tests and 7 Chromium tests. The evidence-hub branch extends verification to backend tests on SQLite and real PostgreSQL 16, 19 frontend tests and 15 Chromium tests against Docker, plus lint, types, migrations and production builds. See [actual counts and remote run status](docs/validation.md). Real Gmail OAuth, narrow Sent/Inbox synchronization, repeated imports and refresh after restart passed separately from CI fixtures. Seven real Sent applications were subsequently matched and approved under explicit user delegation; their canonical history/timeline and persistence were verified. Authenticated SEEK (four records) and Indeed (two records) DOM was inspected and replayed through the adapters into an isolated Activity Inbox; extension-popup operation remains unverified. Backpacker had no authenticated session. See [the exact live versus fixture boundary](docs/platform-import.md). Azure deployment has not been attempted.
 
 ## GitHub readiness
 
@@ -139,7 +155,7 @@ PRs and pushes to `main` run lint, type checks, tests, build and infrastructure 
 
 ## Deployment
 
-Local operation needs no accounts. No cloud resources have been created. Azure is the target; the app has not been published to Sites because the requested Python/PostgreSQL deployment uses a separate Azure architecture.
+Local job tracking needs no external accounts. Optional Gmail uses a Google OAuth test project/client; no paid hosting resources or billing were enabled. Azure is the hosting target; the app has not been published to Sites because the requested Python/PostgreSQL deployment uses a separate Azure architecture.
 
 The frontend server proxies API calls, keeping the backend URL and API token server-side. Hosted mode refuses to start with a short/missing API token. Before public ingress, configure an identity gate on the frontend. The MVP is single-user; a public frontend without authentication would expose its proxy and personal records.
 
@@ -159,12 +175,22 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 
 [Import review](docs/screenshots/import-review.png) · [Job list](docs/screenshots/jobs-desktop.png) · [Job detail and application](docs/screenshots/job-detail-desktop.png) · [Mobile dashboard](docs/screenshots/dashboard-mobile.png)
 
+![External evidence review using a synthetic Gmail fixture](docs/screenshots/activity-evidence.png)
+
 ## Roadmap
 
 1. Add and verify Azure identity access, managed secret delivery and a real deployment with a budget alert.
-2. Add reviewed, idempotent email status proposals and approved employer-feed adapters.
-3. Extend evidence review with attachment metadata and PostgreSQL trigram duplicate candidate retrieval.
+2. Review the remaining ambiguous Gmail evidence and complete live extension-popup verification where account access permits.
+3. Add indexed matching candidate retrieval and a host-authenticated recommendation feed when actual usage requires them.
 
 ## Assessment policy
 
 Specified-work status is a user assessment, not a government determination. Confirmation requires recorded evidence, postcode, visa subclass and review date, but the app cannot verify whether that evidence is correct. Read the official [subclass 417 guidance](https://immi.homeaffairs.gov.au/what-we-do/whm-program/specified-work-conditions/specified-work-417) or [subclass 462 guidance](https://immi.homeaffairs.gov.au/what-we-do/whm-program/specified-work-conditions/specified-work-462) applicable to your visa. The app does not infer eligibility from regional status or calculate qualifying days. March suitability and priority remain transparent manual judgments.
+
+## Evidence integrity and verification safety
+
+Approvals record a bounded direct-user or delegated-agent actor and authorization context in evidence and immutable application history. Earlier approvals remain **legacy/unknown**, without rewriting history. Gmail operation locks recover safely after process/container failure using OS ownership; malformed metadata cannot bypass a live lock. See [application evidence](docs/application-evidence.md) and [Gmail storage/lock details](docs/gmail-integration.md).
+
+This feature branch passed 73 backend tests on both SQLite and disposable PostgreSQL 16, 19 frontend tests and 15 Chromium checks against a separate production Compose stack. Migrations, lint, formatting, types, build, Terraform validation and named-volume restart/recreate/down-up checks passed locally. Actual remote checks for the latest head are linked on [PR #1](https://github.com/jimgod100/australia-whv-job-tracker/pull/1/checks); [validation.md](docs/validation.md) records the dated evidence and limits. These are verification results, not Azure deployment claims.
+
+The personal volume contains private Gmail evidence. Do not run destructive-table test fixtures or the Compose smoke helper against it. For an isolated Compose project, use `COMPOSE_PROJECT_NAME`, a separate `COMPOSE_ENV_FILES` file and different `FRONTEND_PORT`/`BACKEND_PORT` values. The smoke helper accepts `COMPOSE_SMOKE_API` and `COMPOSE_SMOKE_WEB` for those loopback endpoints; set `COMPOSE_SMOKE_DISPOSABLE=1` only after confirming the project uses disposable volumes. A full PostgreSQL backup is still required for recovery of personal history.

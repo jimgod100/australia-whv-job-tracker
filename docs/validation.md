@@ -144,13 +144,154 @@ README and documentation links use repository-relative paths; all relative file 
 
 The 25 September `npm audit --omit=dev` returned **0 runtime vulnerabilities**. The full audit reported two moderate development dependency entries (`vitest` and `@vitest/mocker`), with a suggested major-version upgrade; no automatic breaking dependency upgrade was made. CI also reports upstream Node-action/deprecation warnings. These warnings did not fail the recorded runs.
 
+## Application Evidence Hub — 30 September 2026
+
+Development continued from `da11d12` on `feature/application-evidence-hub`; main was preserved. All automated tests use fictional records and mocked Google responses. Controlled real Gmail verification was performed separately after CI, as recorded below. No email was sent/modified, no job application was submitted, and no paid cloud resources were deployed.
+
+| Executed check | Actual result |
+| --- | --- |
+| Full backend suite, SQLite + foreign keys | **61 passed in 2.16s** after the multi-account fix |
+| Full backend suite, real PostgreSQL 16 Docker service | **61 passed in 16.32s**, isolated disposable database |
+| Ruff lint/format and mypy | Passed; 31 application source files checked |
+| Vitest / Testing Library | **17 passed**, four files |
+| ESLint / strict TypeScript / Prettier | Passed |
+| Native production Next.js build | Passed, including Activity Inbox and Gmail callback |
+| Real local `docker compose build` and `up -d --wait` | Passed; frontend/backend/PostgreSQL healthy |
+| Container API health and frontend Gmail-status proxy | Passed; Gmail correctly disabled by default |
+| Alembic inside the application container | `5b2b812423a4 (head)`; no new upgrade operations |
+| Clean PostgreSQL migration and downgrade/upgrade | Passed against the disposable fixture database, without touching the retained app volume |
+| Credential volume permissions | Non-root `tracker` owns the writable directory; mode **0700** verified after down/up |
+| Chromium against the production Docker application | **12 passed in 8.0s**; real review → manual match → approve → canonical history/timeline |
+| Platform adapters | Chromium synthetic SEEK/Indeed/Backpacker fixtures, repeat capture and hidden-record exclusion passed; unsupported page rejected |
+| Screenshot inspection | Synthetic evidence-review panel rendered and visually inspected; old curated screenshots retained |
+
+Commands executed:
+
+```sh
+# backend/; TEST_DATABASE_URL targets a separate disposable PostgreSQL container
+python -m pytest -q
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy app
+# Repeat pytest with TEST_DATABASE_URL configured to the fixture PostgreSQL database.
+# Migration checks use DATABASE_URL pointing to that same disposable database.
+alembic upgrade head
+alembic check
+alembic downgrade 1a09a2fe3a73
+alembic upgrade head
+alembic check
+# frontend/
+npm run lint
+npm run typecheck
+npm run format:check
+npm test
+npm run build
+# repository root
+docker compose build
+docker compose up -d --wait --wait-timeout 180
+docker compose ps
+docker compose exec -T backend alembic current
+docker compose exec -T backend alembic check
+# frontend/ with E2E_BASE_URL=http://localhost:3000
+npm run test:e2e
+```
+
+The first isolated database port attempt hit a Windows excluded port range; using an available loopback port resolved it. PostgreSQL tests via `localhost` suffered IPv6 connection fallback delays; the aborted run was not counted as a pass. Re-running via `127.0.0.1` completed the suite. The first Chromium adapter fixtures ran at an origin without Web Crypto and failed; the fixtures were changed to intercepted HTTPS pages, preserving the actual SHA-256 algorithm and assertions. The full rerun passed.
+
+New coverage includes idempotent Gmail/platform imports, conservative outgoing/incoming proposals, explicit/unknown interview dates, unrelated negative wording, manual and ambiguous matching, stale approvals, batch rollback/safety, historical dates, immutable history, payload/HTML/URL validation, server-only encrypted tokens, OAuth browser binding/one-time state, refresh after storage restart, incremental pagination, disconnect evidence retention, recommendation provenance/evidence rules and incomplete email-derived drafts.
+
+The branch was pushed and [PR #1](https://github.com/jimgod100/australia-whv-job-tracker/pull/1) opened against main without merging. [Quality #5](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36718958015) passed all four jobs on `ec56fdd`. After additional reply/date/privacy hardening, [Quality #6](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36720254962) passed all four jobs on `ac69cba`: **60 backend tests on SQLite (3.22s) and PostgreSQL (18.59s), 17 frontend tests, 12 Chromium tests (20.3s)**, lint/format/types/production build, PostgreSQL migrations, Terraform/Compose validation and real container lifecycle checks. These counts and persistence results were checked in the actual job logs, not inferred from workflow configuration.
+
+A targeted scan before real OAuth setup of 150 tracked source files and 213 historical blobs found no recognized provider credential/private-key patterns or sensitive runtime filenames. Relative documentation targets all existed. This is a bounded pattern/filename scan, not a comprehensive security audit. Client credentials were subsequently configured only in the ignored local `.env`; they were not added to the repository.
+
+A synthetic external proposal `b6e022a7-6705-419b-b23e-d7a5acc8b378` and linked pending draft `f2259aa4-1ab2-4356-9177-592b2ea3509e` retained exact record snapshots through local Compose restart and down/up. Re-import returned zero new records after both operations. Neither persistent volume was deleted.
+
+The extended `COMPOSE_SMOKE_DISPOSABLE=1 python scripts/verify_compose.py` also passed locally and in Quality #6. It checked a matched, explicitly approved external event, its linked third immutable application-history entry and timeline provenance after restart, forced recreation and down/up. Seed calls remained duplicate-safe, repeated evidence import created no new record, and the credential directory remained private. The separately identified disposable PostgreSQL test container and its anonymous fixture volume were removed after testing; the application's `postgres_data` and `gmail_credentials` named volumes were retained. All three application services were left healthy for local use.
+
+### Controlled real Gmail verification
+
+After explicit user acceptance of Google's terms/data policy and authorization to configure the local OAuth client, a Google test project/app and localhost Web client were created. Gmail API was enabled without activating billing or the free trial. Client configuration and a generated encryption key were stored only in the ignored local `.env`; the user personally completed Google's test-app warning and read-only consent. The actual status endpoint returned `enabled=true`, `connected=true` and only `gmail.readonly`.
+
+The controlled range was 14–22 September 2026, further narrowed with separate Sent application-subject and Inbox interview/rejection/confirmation queries. First sync examined **9 Sent messages** in one page and **12 Inbox messages** in two pages, creating **21 proposals**. Repeating all three pages examined the same 21 messages and created **0 new records**. All 21 real records remained `needs_match`; none was linked to a demo job or approved automatically. Occurrence/capture times and sanitized evidence are stored only in the local database. No personal message IDs, addresses, subjects, excerpts or credential values are included in this report or CI fixtures.
+
+For a real refresh check, only the encrypted local access-expiry timestamp was set to zero (credentials retained), then `docker compose restart backend` and `docker compose up -d --wait` were executed. The subsequent identical Sent query succeeded, examined **9 messages**, created **0 records**, and the stored expiry advanced beyond the current time, confirming an actual Google refresh-token exchange after restart. The real 21 records remained present and unapproved; credential file/directory modes were 0600/0700. No email was sent, labelled, archived, modified or deleted.
+
+At this initial sync checkpoint, real matching/approval was pending; it was subsequently completed under explicit user delegation as recorded below. Live authenticated platform markup remains unverified. The application volume now contains private mailbox evidence: do not run the destructive-table test fixtures, Compose smoke helper or demo browser workflows against this personal stack. Use a separate disposable stack/database for future tests.
+
+Real verification exposed a multi-account browser issue in the original `/u/0` evidence link. A subsequent fix adds mailbox-aware capture/presentation links while preserving immutable captured URLs and provider IDs. All 21 older records received correct active-mailbox display links without database rewrites or new records. A real Chrome navigation confirmed the mailbox selector opened the intended second signed-in account. The fix adds a backend regression test and strengthens the timeline UI assertion; the SQLite suite passed **61 tests in 2.16s**, frontend **17 tests**, lint/type/format checks, and production Docker rebuild passed. The isolated PostgreSQL suite also passed **61 tests in 16.32s**. Quality #8 passed all four jobs on the preceding documentation commit `dbb13cb`; the link fix has a separate remote run.
+
+[Quality #9](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36725464880) passed all four jobs on the link fix `fd11473`: actual logs confirm **61 SQLite tests (3.91s)**, **61 PostgreSQL tests (18.63s)**, frontend tests/build/lint/types, migrations, infrastructure validation, Docker persistence and **12 Chromium tests**. No tests were disabled or weakened. The final publication scan covered **151 tracked files and 230 historical blobs**, with no recognized credential/private-key patterns or missing relative documentation links. Windows ACL inspection identified an inherited extra local read group on `.env`; the environment file and downloaded client JSON were then restricted to the current user, SYSTEM and Administrators, with protected ACLs verified. These local credential files remain outside Git history. Persistent app volumes and the 21 real unapproved proposals were retained; only explicitly disposable test containers/anonymous fixture volumes were removed.
+
+### Real canonical approval under explicit user delegation — 30 September 2026
+
+The user explicitly authorized the agent to select companies/roles and approve actual Sent application evidence without another per-record confirmation. Seven messages explicitly applying for named positions were matched to seven non-demo historical jobs through the existing REST API. Each approval set `Applied`, `Email` and the original sent date (19–21 September), and appended a linked immutable ApplicationEvent with historical-backfill provenance. A request for an application form and a follow-up reply were not treated as new submissions. Missing advertisement facts, employer WHV acceptance, specified-work eligibility and employer-confirmed commencement remain unknown. An employer's later immediate-start/location restriction was retained in local job notes rather than treated as acceptance.
+
+Actual checks: all seven Job detail and timeline responses showed the correct status/date/history link; re-approving each event returned **409**; original captured IDs, URLs and excerpts and all pre-existing history entries were unchanged. `docker compose restart backend`, `docker compose build backend` and `docker compose up -d --wait --wait-timeout 60` succeeded. All three services became healthy after backend recreation, and all seven approvals/dates/history links persisted. Re-importing the seven original events returned **created=0**, with no additional history. The database retains **21 real events: 7 approved and 14 needs_match**. A real Chrome job page displayed Applied, the historical application date and linked Gmail canonical history after reload.
+
+The real test exposed a URL-identity bug: Gmail message IDs are in the fragment, which generic URL normalization previously removed. The fix preserves Gmail fragments, declines mailbox-only URLs as job identities and recalculates source identity from retained original URLs instead of old cached canonical values. Regression tests use fictional Gmail IDs and verify distinct messages do not become duplicates or ambiguous matches. The local seven-job false-positive duplicate suggestions were recalculated without deleting jobs, evidence or application history. After correction, no such duplicate flags remained. The browser confirmed this alongside the approved timeline.
+
+Local suites: **63 SQLite tests passed in 2.21s** and **63 PostgreSQL 16 tests passed in 17.70s**, using a separate disposable container/database on loopback port 25432. Ruff lint/format and mypy (31 source files) passed. The first regression fixture used intentionally similar names and therefore triggered the independent fuzzy rule; distinct fictional employers/roles fixed the fixture while retaining all assertions. The initial format check was corrected and rerun. Full remote quality results for this fix are reported with its PR/checks; private mailbox contents are never used in CI. A targeted pre-push scan of 152 working files and 231 historical blobs found no recognized credential/private-key patterns or missing relative documentation links. This report contains no real company list, addresses, message IDs, subjects, excerpts or credential values.
+
+## Merge-readiness verification — 2 October 2026
+
+Continued `feature/application-evidence-hub` from `3c4768c` without redesign, merging main, changing repository visibility or deploying cloud resources.
+
+| Check actually executed | Result |
+| --- | --- |
+| Native Windows `python -m pytest -q` (isolated SQLite) | **73 passed, 3.73s** |
+| Same suite with `TEST_DATABASE_URL` pointing to a separate PostgreSQL 16 container on 127.0.0.1:25432 | **73 passed, 20.06s** |
+| Ruff lint and format, mypy | Passed; 31 application source files |
+| Frontend Vitest | **19 passed** |
+| ESLint, Prettier, strict TypeScript | Passed |
+| Local Next.js production build and actual Docker image builds | Passed |
+| Production Docker Compose, isolated project on ports 3001/8001 | All three services healthy; API/frontend/proxy/SQL connectivity passed |
+| `scripts/verify_compose.py`, disposable project | Seed + duplicate-seed protection, migration check, restart, force-recreate and compose down/up passed without deleting volumes; jobs, application history, external evidence and drafts persisted |
+| Chromium against the isolated production stack | **15 passed**; fictional fixtures only in committed tests |
+| Linux container lock subprocess suite | **5 passed, 0.90s**; no production credential volume mounted |
+| SQLite additive-migration regression with fictional legacy approved evidence | Upgrade/current/check, two downgrade/re-upgrade cycles, unchanged old columns/IDs/dates, NULL legacy actor and database actor constraint all passed |
+| Disposable PostgreSQL migration CLI | Upgrade/head/current/check, downgrade to `5b2b812423a4`, re-upgrade/check passed; no schema drift |
+| Personal app additive upgrade and recreation | Head `a812c4e7b901`; check reported no drift; no downgrade or fixture tests on personal data |
+| Terraform fmt/init (`-backend=false`)/validate | Passed; no apply, deployment or paid resources |
+| Real Gmail read-only request after backend recreation | Google profile identity matched the encrypted local account; an actual expired-access-token refresh succeeded; credentials preserved; no email mutation |
+
+Provenance changes add only nullable bounded actor/note fields and a CHECK constraint. New approvals append actor-specific immutable metadata; legacy API/UI show unknown actor. No historical ApplicationEvent was rewritten. Lock tests verify active-owner 409 even with malformed metadata, crash recovery, diagnostic metadata, cleanup and backend-process restart on Windows and Linux. Lock paths intentionally remain empty after release; ownership belongs to the OS.
+
+Before/after sorted-row SHA-256 fingerprints (excluding the two newly added nullable columns) matched for **26 external events, 107 immutable application-history events, 54 applications, 54 jobs and 62 source-evidence records**. All original fields, timestamps, message/thread IDs, sources and prior history remained unchanged. The real Gmail subset remains **21: 7 approved, 14 needs_match, 0 pending, 0 needs_review, 0 dismissed**. Structured actor on old approvals remains NULL/legacy_unknown rather than a fabricated human identity.
+
+Authenticated SEEK and Indeed DOM was inspected through the visible browser. Private local DOM replay through the actual repository adapters produced four SEEK and two Indeed proposals in a disposable database; all six rendered in Activity Inbox, repeat import created zero, and canonical jobs/applications stayed unchanged. Three explicit application records suggested Applied, three viewed/visited activity records stayed Unknown. SEEK retained a full visible date only for explicit Applied-on-SEEK; Indeed's yearless dates stayed unknown. Raw personal cards, IDs, capture JSON and browser screenshots stayed outside Git. **Live extension-popup/install/download operation was not verified** because browser policy blocks extension-management URLs; no workaround attempted to access that page. The read-only DOM/replay alternative automated capture validation without requiring manual extension installation/JSON export. Backpacker public/Login pages were inspected; there was no authenticated session, so its adapter remains synthetic-fixture verified and account-history capability is unknown. See [platform-import.md](platform-import.md).
+
+Complete PR inspection also found that a mailbox-only URL normalized to NULL could match a job whose source URL was NULL. Matching now requires a nonempty normalized URL; a fictional regression confirms that mailbox homepages cannot identify jobs. This does not recalculate or rewrite private evidence.
+
+Initial observed-markup tests exposed adjacent inline date parsing and a fixture response missing UTF-8 charset. The adapter now reads the visible adjacent date element, and fixtures explicitly declare UTF-8; no assertion was weakened. Invalid-calendar and relative dates remain unknown instead of normalizing into invented dates. Windows tests exposed mandatory byte-range locking blocking diagnostic reads; ownership now uses a high-offset byte separate from JSON, and subprocess tests passed. An Alembic configuration deprecation was removed with `path_separator=os`.
+
+Executed container commands used a dedicated project and environment file copied from `.env.example`, with Gmail disabled:
+
+```sh
+# repository root; use a disposable environment file with ports 3001/8001
+export COMPOSE_PROJECT_NAME=whv-pr1-verify
+export COMPOSE_ENV_FILES=/path/outside/repository/pr1-compose.env
+docker compose up -d --build --wait --wait-timeout 180
+docker compose ps
+COMPOSE_SMOKE_DISPOSABLE=1 COMPOSE_SMOKE_API=http://localhost:8001 COMPOSE_SMOKE_WEB=http://localhost:3001 python scripts/verify_compose.py
+# frontend/
+E2E_BASE_URL=http://localhost:3001 npm run test:e2e
+```
+
+On PowerShell, set the same variables with `$env:NAME='value'`. Smoke internally executed `restart`, `up --force-recreate`, `down` and `up --wait`, keeping named volumes. The personal application was rebuilt/recreated separately with its original environment and volumes; data fingerprints above prove preservation. CI uses PostgreSQL 16 and additionally executes the additive migration downgrade/re-upgrade sequence. Remote run/check results are dated below and the latest-head result is available on [PR #1 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/1/checks).
+
+A publication audit checked tracked/untracked source and full Git blob history for recognized provider credential/private-key patterns and 77 actual local credential/mailbox identifiers, without printing their values. No sensitive credential or private-mailbox marker was found; the initial extended scan matched the public Gmail OAuth scope, which was classified as public API configuration rather than a secret. Relative documentation links resolved, environment/credential/database/build files remained ignored, and existing screenshots showed fictional data. All generated E2E screenshots were restored to the curated repository versions. No known sensitive information was published. Pattern/known-value scanning is not a guarantee against every possible secret.
+
+The authenticated GitHub branch page rendered the README, repository-relative documentation links and both curated screenshots correctly; the two screenshots and Quality badge all reported successful image loading. Private visibility, repository description and folder structure were visible. This rendered audit found a stale feature bullet claiming authenticated markup was unverified; it was corrected to distinguish actual SEEK/Indeed DOM replay from the unverified extension popup and Backpacker account history.
+
+[Quality #12](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36893275540) passed all four jobs on `c80f513`: real logs show **72 SQLite tests (6.10s)**, **72 PostgreSQL tests (22.45s)**, frontend tests/build/lint/types, additive migration downgrade/re-upgrade, Terraform, Docker seed/persistence and **15 Chromium tests**. The later mailbox-only URL regression raised the local backend total to **73** on both databases; final-head remote checks are linked on PR #1 rather than attributing an older run to a newer commit. No tests were disabled or assertions weakened. The repository remains private, PR #1 remains unmerged, and no unresolved review threads or submitted reviews were present when inspected.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
 - JSON export preserves job/application/source content but does not restore database identities, merge relationships, company-only/document metadata or import drafts. Use PostgreSQL backups for full recovery.
 - Matching is designed for personal datasets; batch review scans existing jobs per advertisement. Maximum 100 records per batch. Cross-batch approvals are not globally serialized; SQLite has weaker concurrency guarantees than PostgreSQL.
-- Calendar flags use the API server date; expiry does not verify a live advertisement. No actual email account, scraper, feed scheduler or legal-rules engine is integrated.
+- Calendar flags use the API server date; expiry does not verify a live advertisement. Real Gmail OAuth/sync/idempotency/refresh and seven delegated canonical approvals passed. Fourteen captured events remain unmatched; a keyword hit alone is not proof of a submitted application. There is no scraper, feed scheduler or legal-rules engine.
 - Two upstream backend test deprecation warnings remain (Starlette/httpx transport and AnyIO alias). Playwright's NO_COLOR/FORCE_COLOR warning does not affect tests.
 - Azure authentication, telemetry instrumentation and live monitoring remain future work. The original optional WebMCP tool is only verified through its mocked registry test.
 
@@ -158,4 +299,4 @@ The 25 September `npm audit --omit=dev` returned **0 runtime vulnerabilities**. 
 
 Use the README commands. `TEST_DATABASE_URL` must target an **empty disposable database**: fixtures create/drop application tables. Keep migration experiments separate from personal records. Browser checks need the running production frontend, FastAPI and seeded fictional data. Browser jobs are archived after successful checks; import review batches remain as audit data in the disposable database.
 
-For the container-persistence check, start a disposable Compose stack with the default test configuration, set `COMPOSE_SMOKE_DISPOSABLE=1`, then run `python scripts/verify_compose.py` from the repository root. It uses ports 3000/8000 and database/user `whv_tracker`/`whv`, creates fictional records, seeds examples, restarts/recreates services and performs down/up without deleting volumes. Never point it at a personal database.
+For the container-persistence check, start a disposable Compose stack with the default test configuration, set `COMPOSE_SMOKE_DISPOSABLE=1`, then run `python scripts/verify_compose.py` from the repository root. It defaults to ports 3000/8000 (override with `COMPOSE_SMOKE_API`/`COMPOSE_SMOKE_WEB`) and database/user `whv_tracker`/`whv`, creates fictional records, seeds examples, restarts/recreates services and performs down/up without deleting volumes. Never point it at a personal database.

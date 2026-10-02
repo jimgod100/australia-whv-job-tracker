@@ -37,7 +37,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql+psycopg://test:test-only@localhost:5432/whv_test
       - name: Migrations against PostgreSQL
-        run: alembic upgrade head && alembic check
+        run: alembic upgrade head && alembic current && alembic check && alembic downgrade 5b2b812423a4 && alembic upgrade head && alembic check
         env:
           DATABASE_URL: postgresql+psycopg://test:test-only@localhost:5432/whv_test
   frontend:

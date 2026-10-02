@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { api, dateLabel } from "@/lib/api";
 import type { DocumentVersion, Job } from "@/lib/types";
 import { ApplicationEditor } from "./application-editor";
+import { EvidenceTimeline } from "./evidence-timeline";
 import { DuplicateReview } from "./duplicate-review";
 import { JobForm } from "./job-form";
 import {
@@ -183,6 +184,7 @@ export function JobDetail({ id }: { id: string }) {
                   )}
                 </div>
                 <aside className="detail-aside">
+                  <EvidenceTimeline key={job.updated_at} jobId={job.id} />
                   <section className="panel">
                     <h2>WHV suitability</h2>
                     <Badge tone={job.whv_accepted ? "green" : "neutral"}>

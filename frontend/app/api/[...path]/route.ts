@@ -10,6 +10,8 @@ const allowedRoots = new Set([
   "duplicates",
   "analytics",
   "meta",
+  "activity",
+  "gmail",
 ]);
 
 async function proxy(
@@ -47,10 +49,15 @@ async function proxy(
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(path[0] === "gmail"
+            ? { Cookie: request.headers.get("cookie") ?? "" }
+            : {}),
         },
         body,
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(
+          path[0] === "gmail" && path[1] === "sync" ? 180000 : 15000,
+        ),
       },
     );
     return new Response(response.body, {
@@ -58,6 +65,9 @@ async function proxy(
       headers: {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        ...(path[0] === "gmail" && response.headers.get("set-cookie")
+          ? { "Set-Cookie": response.headers.get("set-cookie")! }
+          : {}),
       },
     });
   } catch {

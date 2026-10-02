@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Capture application evidence</title></head>
+<body style="font-family:system-ui;width:380px;padding:16px">
+  <h1 style="font-size:20px">Visible application evidence</h1>
+  <p>Open your application-history page yourself. Capture reads supported visible records only.</p>
+  <label><input id="generic" type="checkbox">Use explicit generic page adapter</label>
+  <p><button id="capture">Capture visible records</button></p>
+  <p id="status" role="status"></p>
+  <pre id="preview" style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
+  <button id="download" disabled>Download review JSON</button>
+  <p><a href="http://localhost:3000/activity" target="_blank" rel="noreferrer">Open local Activity Inbox</a></p>
+  <p>Upload the JSON in Activity Inbox. Capturing and uploading never apply state changes.</p>
+  <script src="popup.js"></script>
+</body></html>

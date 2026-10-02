@@ -13,7 +13,7 @@ from uuid import uuid4
 
 def request(path: str, payload: dict | None = None, method: str = "GET") -> dict:
     req = Request(
-        "http://localhost:8000" + path,
+        os.environ.get("COMPOSE_SMOKE_API", "http://localhost:8000") + path,
         data=json.dumps(payload).encode() if payload is not None else None,
         method=method,
         headers={"Content-Type": "application/json"},
@@ -28,7 +28,7 @@ def main() -> None:
             "Set COMPOSE_SMOKE_DISPOSABLE=1 only for a disposable test stack"
         )
     assert request("/health")["status"] == "ok"
-    with urlopen("http://localhost:3000/imports", timeout=20) as response:
+    with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
         assert response.status == 200
     job = request(
         "/jobs",
@@ -48,6 +48,30 @@ def main() -> None:
     batch = request(
         "/imports", {"format": "text", "content": "Title: CI-only saved draft"}, "POST"
     )
+    evidence_payload = {
+        "events": [
+            {
+                "provider": "manual",
+                "provider_event_id": "CI evidence " + str(uuid4()),
+                "direction": "platform",
+                "subject": "Fictional employer viewed evidence",
+                "raw_metadata": {
+                    "company": job["company"],
+                    "title": job["title"],
+                    "platform_status": "Employer viewed",
+                },
+                "evidence_excerpt": "Synthetic CI-only platform evidence; no live account used.",
+            }
+        ]
+    }
+    evidence = request("/activity/import", evidence_payload, "POST")["items"][0]
+    assert evidence["proposed_status"] is None
+    approved = request(
+        f"/activity/{evidence['id']}/approve",
+        {"revision": 1, "status": "Applied", "fields": {}},
+        "POST",
+    )
+    assert approved["review_status"] == "approved"
     compose("exec", "-T", "backend", "alembic", "check")
     compose(
         "exec",
@@ -80,15 +104,34 @@ def main() -> None:
         saved = request(f"/jobs/{job['id']}")
         assert saved["application"]["status"] == "Applied"
         assert saved["application"]["resume_version"] == "CI-only"
-        assert len(saved["application"]["history"]) == 2
+        assert len(saved["application"]["history"]) == 3
+        assert (
+            saved["application"]["history"][-1]["changes"]["external_evidence"]["id"]
+            == evidence["id"]
+        )
+        assert request("/activity/import", evidence_payload, "POST")["created"] == 0
+        assert (
+            request(f"/jobs/{job['id']}/timeline")["external_events"][0][
+                "review_status"
+            ]
+            == "approved"
+        )
         assert request(f"/imports/{batch['id']}")["items"][0]["status"] == "pending"
         assert request("/jobs")["total"] == seeded_total
         assert request("/health")["status"] == "ok"
+        compose(
+            "exec",
+            "-T",
+            "backend",
+            "python",
+            "-c",
+            "import os; assert os.stat('/home/tracker/.local/share/whv').st_mode & 0o777 == 0o700",
+        )
         with urlopen(
-            f"http://localhost:3000/api/jobs/{job['id']}", timeout=20
+            os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + f"/api/jobs/{job['id']}", timeout=20
         ) as response:
             assert json.load(response)["id"] == job["id"]
-        with urlopen("http://localhost:3000/imports", timeout=20) as response:
+        with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
             assert response.status == 200
         print(
             f"{operation}: health, frontend proxy and named-volume persistence passed",

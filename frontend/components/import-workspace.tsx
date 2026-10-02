@@ -24,6 +24,17 @@ export function ImportWorkspace() {
     api<typeof recent>("/imports")
       .then(setRecent)
       .catch((e) => setError(e.message));
+    const batchId = new URLSearchParams(window.location.search).get("batch");
+    if (batchId && /^[a-zA-Z0-9-]{1,36}$/.test(batchId)) {
+      api<ImportBatch>(`/imports/${batchId}`)
+        .then((result) => {
+          setBatch(result);
+          setSelected(
+            result.items.find((item) => item.status === "pending")?.id ?? "",
+          );
+        })
+        .catch((e) => setError(e.message));
+    }
   }, []);
   function accept(result: ImportBatch) {
     setBatch(result);
@@ -90,6 +101,9 @@ export function ImportWorkspace() {
                 <option value="url">Job URL</option>
                 <option value="csv">CSV file / text</option>
                 <option value="json">JSON database export</option>
+                <option value="recommendations">
+                  ChatGPT Daily Search JSON
+                </option>
               </select>
             </Field>
             <Field label="Load a text, CSV or JSON file">

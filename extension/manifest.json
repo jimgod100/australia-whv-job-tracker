@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "WHV Tracker — Visible Application Evidence",
+  "version": "1.0.0",
+  "description": "Capture visible application-history records for human review in your local WHV Tracker.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html" }
+}
