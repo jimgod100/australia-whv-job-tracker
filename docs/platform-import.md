@@ -20,6 +20,8 @@ The backed-up personal database now contains the 4 SEEK, 2 Indeed and 11 Backpac
 
 All three attempted owned profiles are distinct from the user's already authenticated browser. Account expiry and reauthentication are fixture/runtime verified, but successful ongoing scheduled platform operation remains unverified until an actual owned profile reaches readable history and a worker run succeeds.
 
+At the owner's request, the failed viewer was closed and the existing ordinary browser was used instead. Authenticated Indeed Applied supplied two current observations; Archived explicitly showed Nothing yet and Interviews showed No interviews yet. Authenticated SEEK supplied four observations and explicitly limits its page to **last 90 days / maximum 100 applications**. Backpacker opened its normal Email/Password login without Cloudflare; after the owner completed sign-in, its current history supplied eleven observations. Fresh captures through the unchanged adapters/personal reconciliation pipeline identified **2 / 4 / 11 duplicates**, respectively, and created **zero evidence, jobs or canonical changes**. Backpacker capture excludes the cover-letter column. This approach needs no extension or manual JSON export, but is a controlled finite browser capture rather than an authenticated scheduled worker session. Original histories and source health remain unchanged.
+
 ## Optional manual extension
 
 The unpacked Manifest V3 extension in `extension/` reads supported records from the page the user opened and authenticated themselves. It requests only `activeTab` and `scripting`. It never reads passwords, cookies, background tabs or hidden records; it makes no backend authenticated scrape or login attempt.
