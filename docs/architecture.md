@@ -13,7 +13,10 @@ flowchart LR
   Platforms[Visible platform adapters] --> Evidence
   GPT[ChatGPT recommendation JSON] --> Review
   Evidence --> Matching[Deterministic matching + candidate reasons]
-  Matching --> Human[Explicit human approval]
+  Matching --> Decision{Verified deterministic evidence?}
+  Decision -->|Safe exact transition| System[System rule and version]
+  System --> Services
+  Decision -->|Uncertain or conflicting| Human[Review in Activity Inbox]
   Human --> Services
   Services --> History[Immutable application events]
 ```
@@ -28,7 +31,7 @@ March suitability is a transparent user classification with a mandatory explanat
 
 Initial duplicate detection combines canonical URLs, source-scoped external IDs, normalized titles, company/location similarity and posting date context. A personal-scale candidate scan favors recall over indexing complexity. At larger scale, use PostgreSQL pg_trgm candidate retrieval and a background review queue. Source URLs and IDs are intentionally not globally unique: preserving duplicate submissions is a requirement; evidence indexes support later retrieval. Company normalized names, source names and application job IDs are unique.
 
-Raw copied advertisements are stored as text and never interpreted as HTML or executable instructions. Job ingestion does no network fetching. Gmail alone calls fixed Google OAuth/API endpoints with read-only permissions. External evidence is keyed by provider identity, sanitized, matched and reviewed before canonical changes. Original evidence and prior history remain immutable; concurrency revisions and application snapshots prevent approving stale proposals. See [application evidence](application-evidence.md), [Gmail integration](gmail-integration.md) and [platform capture](platform-import.md).
+Raw copied advertisements are stored as text and never interpreted as HTML or executable instructions. Job ingestion does no network fetching. Gmail alone calls fixed Google OAuth/API endpoints with read-only permissions. External evidence is keyed by provider identity, sanitized and matched before canonical changes. Verified internal connectors can apply exact, safe transitions with system rule/version provenance; public imports and uncertain evidence use explicit review. Original evidence and prior history remain immutable; concurrency revisions and application snapshots prevent approving stale proposals. See [application evidence](application-evidence.md), [Gmail integration](gmail-integration.md) and [platform capture](platform-import.md).
 
 Local deployment is single-user and loopback-only. Hosted mode requires a server-side API token and a separate user-access gate on the frontend (Azure Container Apps built-in authentication); never expose the local frontend as a public unauthenticated service. The proxy prevents cross-origin browser mutations, but is not a replacement for authentication. The cloud configuration must remain closed until identity is configured.
 
