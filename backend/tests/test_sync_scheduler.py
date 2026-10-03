@@ -96,6 +96,8 @@ def test_retry_preserves_cursor_and_sanitizes_error_then_recovers(session: Sessi
     assert "token" not in source.last_error_message
     _, retry = claim_due(session, "worker", CLOCK + timedelta(hours=1))
     assert retry.id == run.id and retry.cursor == {"page": 2}
+    assert retry.status == "running" and retry.finished_at is None
+    assert utc(retry.started_at) == CLOCK
     finish_page(
         session, source.provider, run.id, "worker", CLOCK + timedelta(hours=1), {"seen": 2}, None
     )

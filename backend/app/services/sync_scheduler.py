@@ -117,6 +117,7 @@ def claim_due(db: Session, owner: str, clock: datetime) -> tuple[SyncSourceState
                 run = SyncRun(provider=source.provider)
                 db.add(run)
         run.status = "running"
+        run.finished_at = None
         run.error_code = run.error_message = None
         run.started_at = run.started_at or clock
         db.flush()

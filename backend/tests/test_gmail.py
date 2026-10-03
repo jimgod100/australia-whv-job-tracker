@@ -1,13 +1,47 @@
 import time
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.services import gmail_adapter
 from app.services.gmail_storage import GmailStorage
 from tests.test_api import job
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_transport_retry_is_bounded_and_does_not_replay_oauth_exchange(
+    method: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = []
+    sleeps = []
+
+    def transport(request: httpx.Request) -> httpx.Response:
+        attempts.append(request.method)
+        if len(attempts) == 1:
+            raise httpx.ConnectError("fixture-private-network-detail", request=request)
+        return httpx.Response(200, json={"messages": []})
+
+    client_type = httpx.Client
+    monkeypatch.setattr(
+        gmail_adapter.httpx,
+        "Client",
+        lambda **kwargs: client_type(transport=httpx.MockTransport(transport), **kwargs),
+    )
+    monkeypatch.setattr(gmail_adapter.time, "sleep", sleeps.append)
+    if method == "GET":
+        assert gmail_adapter.google_request(method, "https://gmail.googleapis.com/messages") == {
+            "messages": []
+        }
+        assert attempts == ["GET", "GET"] and sleeps == [1]
+    else:
+        with pytest.raises(HTTPException) as error:
+            gmail_adapter.google_request(method, gmail_adapter.TOKEN_URL)
+        assert error.value.status_code == 502 and "fixture-private" not in error.value.detail
+        assert attempts == ["POST"] and sleeps == []
 
 
 def message(identifier: str, outgoing: bool, subject: str) -> dict:

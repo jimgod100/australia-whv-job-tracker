@@ -29,8 +29,16 @@ def google_request(method: str, url: str, **kwargs: object) -> dict:
     # This function is never passed job/page URLs or user-provided hosts.
     try:
         for attempt in range(3):
-            with httpx.Client(timeout=8, follow_redirects=False) as client:
-                response = client.request(method, url, **kwargs)  # type: ignore[arg-type]
+            try:
+                with httpx.Client(timeout=8, follow_redirects=False) as client:
+                    response = client.request(method, url, **kwargs)  # type: ignore[arg-type]
+            except httpx.HTTPError:
+                # Reads are idempotent; never replay an OAuth code exchange after
+                # a transport failure that may have occurred after consumption.
+                if method == "GET" and attempt < 2:
+                    time.sleep(attempt + 1)
+                    continue
+                raise
             if response.status_code in {429, 500, 502, 503, 504} and attempt < 2:
                 time.sleep(attempt + 1)
                 continue
