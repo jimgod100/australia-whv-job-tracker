@@ -8,6 +8,18 @@ Each run captures batches of at most 100 records, with bounded scrolling and Nex
 
 An authenticated account-history page at `/applications/` showed 11 rows, superseding the earlier unauthenticated checkpoint below. The adapter reads the application/job cells in `#manage-applications`, excluding cover-letter cells. Explicit application IDs, job IDs, full local date strings and literal Sent/Viewed/Deleted status are retained. Only Sent provides a date-only Applied suggestion; missing company and timezone are not inferred. Deleted is not an employer rejection, and Live/Paused job-ad status is not an application response. This real visible-DOM observation does not establish authentication of a separate worker profile; that requires the interactive flow and a successful worker run.
 
+## Real persistent-profile attempts — 3 October 2026
+
+The backed-up personal database now contains the 4 SEEK, 2 Indeed and 11 Backpacker visible-DOM observations. Repeating the same observations created zero new jobs, evidence or canonical changes. This imported history is separate from persistent-profile authentication and does not set a provider's last successful scheduled run.
+
+| Owned worker profile | Actual browser result | Current verification boundary |
+| --- | --- | --- |
+| Backpacker | Cloudflare checkbox changed to Verifying after an explicitly authorized click, then returned to the unchecked challenge. Session was cancelled. | No authenticated owned profile or background history run; no bypass attempted. |
+| SEEK | Provider displayed Sorry, you have been blocked. | Provider access controls prevented the owned profile from reaching history; no stealth or cookie transfer. |
+| Indeed | Normal sign-in page opened; Google sign-in reported Couldn't sign you in and an unsupported/possibly insecure browser. | Failed Google attempt was cancelled; a fresh normal Indeed sign-in can use the provider's own email option if the user completes it. No credentials or MFA were automated. |
+
+All three attempted owned profiles are distinct from the user's already authenticated browser. Account expiry and reauthentication are fixture/runtime verified, but successful ongoing scheduled platform operation remains unverified until an actual owned profile reaches readable history and a worker run succeeds.
+
 ## Optional manual extension
 
 The unpacked Manifest V3 extension in `extension/` reads supported records from the page the user opened and authenticated themselves. It requests only `activeTab` and `scripting`. It never reads passwords, cookies, background tabs or hidden records; it makes no backend authenticated scrape or login attempt.

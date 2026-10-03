@@ -47,6 +47,8 @@ For real verification, use a narrow date/query range; check one relevant Sent an
 
 ## Operation locks and crash recovery (2 October 2026)
 
+The dated manual-sync verification below predates the broader worker scan. On 3 October the real worker resumed the requested 180-day historical cursor after transport failures and backend/worker recreation, including a later stopped Docker Engine. Latest GET requests have bounded transport retries; an OAuth POST transport failure is not replayed. The original frozen historical end, query strategies, record budget and staging counts survive retries. The complete historical result and subsequent scheduled-run verification remain separate gates; see [historical-backfill.md](historical-backfill.md) and [validation.md](validation.md). No Gmail message was sent or modified.
+
 `gmail.enc.lock` is a stable, private inode, protected by a nonblocking OS-owned lock: `flock(LOCK_EX | LOCK_NB)` on Linux/Docker, or `msvcrt.locking(LK_NBLCK)` on a byte outside the diagnostic JSON on native Windows. JSON records version, PID, hostname and UTC acquisition time while an operation holds ownership. Only one process can acquire ownership; another Connect/Sync/Disconnect receives 409 without touching credentials. Unexpected lock I/O errors return a bounded 503.
 
 The kernel, not PID guesses or timestamps, determines whether ownership remains active. Abrupt termination/container restart releases ownership automatically. The next operation safely replaces leftover or malformed metadata only after acquiring the OS lock. Even malformed metadata cannot override a still-active owner. No arbitrary timeout expires a legitimately long operation, no process is killed, and no lock file is blindly deleted.

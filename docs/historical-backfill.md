@@ -25,4 +25,20 @@ pg_restore --no-owner --no-privileges --dbname=<disposable-restore-database> /pr
 
 Protect the host backup directory and file from other users. This PostgreSQL backup does not contain encrypted Gmail credentials or browser sessions; preserve those private stores separately when preparing full recovery. Do not upload these stores to GitHub or use them in CI.
 
-At the foundation checkpoint, personal data and the previous seven approved / fourteen unmatched real Gmail evidence records remain untouched. Wider mailbox scanning, real platform import, post-import duplicate/history verification and the completed reconciliation report are still pending worker integration.
+The foundation checkpoint above predates personal migration and import. A refreshed **74,040-byte** custom-format backup was completed on **3 October 2026 at 02:58:32 Asia/Taipei** before the additive upgrade. Restoring it into a separate PostgreSQL 16 database again reproduced `a812c4e7b901` and all five baseline counts. The personal database was then upgraded to `e32849a5d671`; before/after row fingerprints confirmed every original job, application, immutable history and source-evidence row was preserved. Original external-evidence input fields were also preserved; reconciliation may update their review metadata.
+
+## Real account checkpoint — 3 October 2026
+
+Authenticated visible account history was captured through the user browser and replayed through the repository's unchanged read-only DOM adapters. No cover-letter column, password, cookie or browser storage was copied. The resulting connector observations were staged/reconciled into the backed-up personal database:
+
+| Provider | Visible evidence imported | Matched applications | New Jobs | Automatic approvals | Needs review / match |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SEEK | 4 | 0 | 0 | 0 | 0 / 4 |
+| Indeed | 2 | 2 | 2 | 0 | 2 / 0 |
+| Backpacker Job Board | 11 | 0 | 0 | 0 | 0 / 11 |
+
+Each run explicitly records `visible_dom_replay=1`. This finite account-history import does **not** establish that an owned persistent worker profile is authenticated. Source health was deliberately left unchanged. SEEK's visible Next control was disabled; no additional history page was verified. Indeed's yearless dates stay unknown. Backpacker supplies no company; Sent/Viewed/Deleted remain distinct and Deleted is not rejection.
+
+Replaying the same 17 observations through the same historical runs created **zero jobs, zero evidence and zero canonical changes**, with all five entity counts unchanged. Both newly created Indeed jobs retain unknown WHV acceptance, postcode, specified-work eligibility and March suitability; their application dates remain unknown and current status remains Not reviewed.
+
+The real Gmail worker is collecting the selected range from **5 April 2026** to the original frozen run-start cutoff on **2 October 2026 UTC**, with 24 frozen strategies and a 2,000-distinct-message limit. Its durable cursor resumed after transport failures, worker recreation and a stopped Docker Engine. Collection is still in progress at this checkpoint: partial staging and a connected provider do not mean the historical reconciliation or scheduled follow-up run has finished. Latest counts/status are visible in Sources / Sync and `/sync/runs/{run_id}/report`; final coverage must be read from a completed run, including limit flags.
