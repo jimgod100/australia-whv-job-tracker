@@ -414,6 +414,20 @@ The second real scheduled run completed at **16:02:59**, preserving its original
 
 The pre-publication check inspected **199 working files / 399 historical blobs** and **700 actual private credential/mailbox markers**, finding no recognized credentials, actual private-marker matches or broken relative Markdown links. `.env` remained ignored. Both real-message captures, private dumps, separate restores and controlled verification helpers stayed outside Git. The production Sources / Sync page visibly showed the live worker, connected Gmail and the collecting historical recheck; the three job-board worker sources remained disabled/login-required, distinct from their previously captured ordinary-browser history.
 
+## Provider milestone date correction — 4 October 2026
+
+The completion audit found that an undated platform rejection carrying only an `application_date` could previously pass the occurrence-date gate and sort by that earlier application date. Three new regression cases failed against the old code: two inappropriate rejection approvals and one misleading historical ordering. The positive date-only Applied case already passed and remains supported.
+
+A shared occurrence-date policy now validates transitions, canonical linking and historical ordering: message/event timestamps date the corresponding observation, while application dates support Applied only. Undated later statuses preserve their original fields and remain review proposals after dated history, without inventing chronology or rewriting canonical events.
+
+Actual local results: **185 SQLite tests passed in 8.83s**, **185 disposable PostgreSQL 16 tests passed in 52.34s**, Ruff lint/format passed for 77 files and mypy passed for 48 source files. No assertions were weakened. [Quality #25](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37188709445) previously passed the locator fix on `f8d76a0`: **181 SQLite (14.87s) / 181 PostgreSQL (57.71s) / 24 frontend / 17 Chromium (18.6s)**, plus all migration, Docker persistence, build and Terraform gates. That run is not attributed to this newer date-policy correction; latest-head checks remain linked on [PR #2](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks).
+
+Before the runtime upgrade, the worker was deliberately stopped to make a stable checkpoint. A new **139,099-byte** ACL-protected dump was restored into another independent PostgreSQL database. Migration and eight table counts matched: **56 Jobs / 56 Applications / 109 history / 316 external events / 64 SourceEvidence / 7 SyncRuns / 493 run associations / 4 source states**. Previous backups were retained. The active historical run and its private cursor were recorded for post-upgrade comparison rather than replaced by a new run.
+
+After the actual backend/worker rebuild, all four services were healthy. The same historical run resumed with its original identity, start, scope, frozen cutoff and committed message set intact (**158 seen before / 165 after**). Both changed source hashes matched both real images. All **316 pre-upgrade original input records** matched the separate restore; fingerprints confirmed the original **56 Jobs / 56 Applications / 109 history rows / 64 source records** unchanged. `alembic check` found no drift and the production `/sync` page returned HTTP 200.
+
+The pre-publication scan inspected **199 working files / 408 historical blobs / 702 current private credential/mailbox markers** with no findings or broken relative documentation links. Private backups, browser profiles and actual message captures remained outside Git. The real historical recheck was still collecting without an error at this checkpoint; no personal automatic approval is inferred from a running batch.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.

@@ -26,6 +26,15 @@ SAFE_FROM = {
 DATE_FIELDS = {"Applied": "applied_at", "Rejected": "rejection_date", "Offer": "offer_date"}
 
 
+def occurrence_date(event: ExternalApplicationEvent) -> date | None:
+    """An application date can date Applied, never a later provider status."""
+    if event.occurred_at:
+        return event.occurred_at.date()
+    if event.proposed_status == "Applied" and event.raw_metadata.get("application_date"):
+        return date.fromisoformat(event.raw_metadata["application_date"])
+    return None
+
+
 def explicit_intent(event: ExternalApplicationEvent) -> bool:
     if event.direction == "platform":
         return event.source_type in {"platform_application", "rejection"} and bool(
@@ -116,13 +125,9 @@ def conflict_reason(event: ExternalApplicationEvent, app: Application) -> str | 
         return "No explicit lifecycle transition"
     if app.status != status and app.status not in SAFE_FROM.get(status, set()):
         return "Incoming state conflicts with or regresses the canonical application"
-    if not event.occurred_at and not event.raw_metadata.get("application_date"):
+    occurred = occurrence_date(event)
+    if occurred is None:
         return "No exact occurrence date for chronological reconciliation"
-    occurred = (
-        event.occurred_at.date()
-        if event.occurred_at
-        else date.fromisoformat(event.raw_metadata["application_date"])
-    )
     # Future interview dates are planned appointments, not a later completed transition.
     for field in ("applied_at", "rejection_date", "offer_date", "response_date"):
         current = getattr(app, field)
@@ -143,11 +148,8 @@ def lifecycle_event(
 ) -> ApplicationEvent | None:
     """Link only the same dated milestone; do not edit the prior immutable event."""
     date_field = DATE_FIELDS.get(app.status)
-    occurred = (
-        event.occurred_at.date().isoformat()
-        if event.occurred_at
-        else event.raw_metadata.get("application_date")
-    )
+    event_date = occurrence_date(event)
+    occurred = event_date.isoformat() if event_date else None
     canonical_date = (
         getattr(app, date_field).isoformat() if date_field and getattr(app, date_field) else None
     )

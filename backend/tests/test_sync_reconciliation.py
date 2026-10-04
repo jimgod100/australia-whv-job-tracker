@@ -294,6 +294,65 @@ def test_unrelated_employer_without_thread_or_domain_needs_review(
     assert session.get(Application, application.id).status == "Applied"
 
 
+@pytest.mark.parametrize("application_date", ["2026-09-15", "2026-09-25"])
+def test_application_date_does_not_date_an_undated_rejection(
+    client: TestClient, session: Session, application_date: str
+) -> None:
+    item = job(client, source="seek", external_job_id="fixture-job")
+    reconcile(session, observation())
+    before = client.get(f"/jobs/{item['id']}").json()["application"]
+    result = reconcile(
+        session,
+        observation(
+            provider="seek",
+            direction="platform",
+            provider_event_id="seek-undated-rejection",
+            provider_thread_id=None,
+            occurred_at=None,
+            raw_metadata={
+                "external_job_id": "fixture-job",
+                "platform_status": "Application unsuccessful",
+                "application_date": application_date,
+            },
+        ),
+    )
+    assert result["needs_review"] == 1
+    assert result["auto_approved"] == result["linked"] == 0
+    assert client.get(f"/jobs/{item['id']}").json()["application"] == before
+    event = session.scalar(
+        select(ExternalApplicationEvent).where(
+            ExternalApplicationEvent.provider_event_id == "seek-undated-rejection"
+        )
+    )
+    assert event.proposed_status == "Rejected" and event.proposed_fields == {}
+    assert event.raw_metadata["application_date"] == application_date and event.occurred_at is None
+
+
+def test_explicit_application_date_still_approves_applied_without_invented_timestamp(
+    client: TestClient, session: Session
+) -> None:
+    item = job(client, source="seek", external_job_id="fixture-job")
+    result = reconcile(
+        session,
+        observation(
+            provider="seek",
+            direction="platform",
+            provider_event_id="seek-date-only-applied",
+            provider_thread_id=None,
+            occurred_at=None,
+            raw_metadata={
+                "external_job_id": "fixture-job",
+                "platform_status": "Applied",
+                "application_date": "2026-09-15",
+            },
+        ),
+    )
+    assert result["auto_approved"] == 1
+    after = client.get(f"/jobs/{item['id']}").json()["application"]
+    assert after["status"] == "Applied" and after["applied_at"] == "2026-09-15"
+    assert after["history"][-1]["changes"]["external_evidence"]["occurred_at"] is None
+
+
 def test_later_reply_preserves_first_response_date(client: TestClient, session: Session) -> None:
     item = job(client)
     reconcile(session, observation())

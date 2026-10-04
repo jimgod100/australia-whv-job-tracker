@@ -1,10 +1,11 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ExternalApplicationEvent, Job, now
+from app.services.historical_reconciliation import ordering
 from app.sync_connectors.base import ProviderPage
 from app.sync_models import SyncRun, SyncRunEvidence, SyncSourceState
 from app.sync_worker import tick
@@ -96,3 +97,26 @@ def test_historical_auto_creation_preserves_unknown_eligibility(
     assert created["specified_work_status"] == "Unclear / requires verification"
     assert created["state"] == "Unknown" and created["whv_accepted"] is None
     assert session.get(SyncSourceState, "gmail").last_success_at is not None
+
+
+def test_undated_rejection_is_not_ordered_by_its_application_date(
+    client: TestClient, session: Session
+) -> None:
+    undated = observation(
+        provider="seek",
+        provider_event_id="seek-undated-rejection",
+        direction="platform",
+        provider_thread_id=None,
+        occurred_at=None,
+        raw_metadata={
+            "external_job_id": "fixture-job",
+            "platform_status": "Application unsuccessful",
+            "application_date": "2026-09-01",
+        },
+    )
+    staged = client.post(
+        "/activity/import", json={"events": [undated.model_dump(mode="json")]}
+    ).json()["items"][0]
+    event = session.get(ExternalApplicationEvent, staged["id"])
+    assert ordering(event)[0] == datetime.max.replace(tzinfo=UTC)
+    assert event.raw_metadata["application_date"] == "2026-09-01"

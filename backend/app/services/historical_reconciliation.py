@@ -8,7 +8,11 @@ from sqlalchemy.orm import Session
 from app.evidence_schemas import ExternalEventInput
 from app.models import ExternalApplicationEvent
 from app.services.application_evidence import stage_event
-from app.services.sync_reconciliation import reconcile_verified_event, same_observation
+from app.services.sync_reconciliation import (
+    occurrence_date,
+    reconcile_verified_event,
+    same_observation,
+)
 from app.services.sync_scheduler import utc
 from app.sync_models import SyncRunEvidence
 
@@ -35,10 +39,8 @@ def remember_observation(db: Session, run_id: str, data: ExternalEventInput) -> 
 def ordering(event: ExternalApplicationEvent) -> tuple[datetime, str]:
     if event.occurred_at:
         occurrence = utc(event.occurred_at)
-    elif event.raw_metadata.get("application_date"):
-        occurrence = datetime.fromisoformat(event.raw_metadata["application_date"]).replace(
-            tzinfo=UTC
-        )
+    elif (explicit_date := occurrence_date(event)) is not None:
+        occurrence = datetime.combine(explicit_date, datetime.min.time(), tzinfo=UTC)
     else:
         occurrence = datetime.max.replace(tzinfo=UTC)
     return occurrence, event.provider_event_id
