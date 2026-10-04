@@ -53,3 +53,36 @@ The fresh real Gmail historical recheck completed on **4 October 2026 at 16:57:5
 On **5 October**, actual owned-profile probes after the reader correction returned SEEK `login_required`, Indeed `login_required` and Backpacker `captcha`. Previously these pages hit CSP errors or were inspected before their redirects/challenges loaded. The three scheduled board sources remain disabled; ordinary-browser history captured earlier is preserved separately. No credentials, cookies or sessions were copied and no CAPTCHA was handled automatically.
 
 Windows Docker Desktop must itself be running. The current installation was observed with login auto-start disabled; this phase did not change that personal OS preference. The official General startup setting can enable it. Container restart policies now restore PostgreSQL, the backend, frontend and worker together when the Engine comes back, rather than restarting the worker alone without its database.
+
+## Acceptance audit — 5 October 2026
+
+The phase remains **incomplete**. This audit follows the original 24 acceptance items; successful synthetic tests do not stand in for authenticated real scheduled job-board access. Runtime observations were refreshed at 01:26 Asia/Taipei. The latest code commit is `bbd3bd7`; [Quality #27](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37219900612) passed all four jobs.
+
+| Item | Requirement | Evidence and current result |
+| --- | --- | --- |
+| 1 | Requested Gmail historical range | Verified completed recheck from the original 5 April start: 291 observations, one system approval, no ceiling reached; [dated backfill report](historical-backfill.md). |
+| 2 | Accessible SEEK history imported | Four visible account records retained, with idempotent replay. This is finite accessible-history coverage, not a guarantee of every provider-held record. |
+| 3 | Accessible Indeed history imported | Two visible records retained; yearless dates remain unknown. Two job drafts stay Not reviewed. |
+| 4 | Backpacker capability established | Eleven account-history records retained. The site supports history; company is absent and Deleted is not rejection. The separate worker profile currently encounters CAPTCHA. |
+| 5 | Persistent worker | All four real personal services healthy; durable worker heartbeat, migration `e32849a5d671`, retained volumes. |
+| 6 | Scheduled Gmail | Verified multiple real completions. Latest run completed at 01:18:30 with 15 seen, one new observation, 28 duplicate hits skipped and zero canonical changes; next check persisted at 01:38:30. |
+| 7 | Scheduled authenticated SEEK | **Blocked at interactive authentication**: owned-profile read returns login_required; source is disabled and has no successful scheduled platform run. |
+| 8 | Scheduled authenticated Indeed | **Blocked at interactive authentication**: owned-profile read returns login_required; source is disabled and has no successful scheduled platform run. |
+| 9 | Session expiry detected | [Platform tests](../backend/tests/test_sync_platform.py) and [worker tests](../backend/tests/test_sync_worker.py) cover redirects, visible password forms, active challenges and retry stopping. Real login/challenge refusals reproduced safely. |
+| 10 | Safe reauthentication initiation | Auth-session API/helper and temporary protected viewer verified with fictional sessions; real provider sign-in was attempted. End-to-end authenticated board success remains blocked. |
+| 11 | High-confidence canonical updates | Real personal Gmail Job creation and Applied approval verified; safe transitions, conflict/regression and missing metadata covered in [reconciliation tests](../backend/tests/test_sync_reconciliation.py). |
+| 12 | System actor on automated changes | Current internal creation and approval paths record system actor and are tested. Both new real history rows verified. Two older Indeed initial creation events remain immutable legacy/unknown; retrospective universal provenance is not claimed. |
+| 13 | Automation rule retained | Current system creation/approval history has separate rules, version 1 and original evidence identity; real result verified. Older legacy creation events retain their historical limitation. |
+| 14 | Ambiguity stays in Inbox | Actual latest historical aggregate: four needs_review and 296 needs_match. Public imports cannot claim system; ambiguous identity, undated later states and conflicts have regression tests. |
+| 15 | Cross-source lifecycle reconciliation | Gmail/SEEK and Indeed/Gmail Applied, plus Gmail/SEEK rejection tests link evidence to one canonical event without rewriting history. No new real cross-source lifecycle link is claimed. |
+| 16 | Normal applications need no manual entry | **Partially demonstrated** by a real Gmail confirmation and synthetic exact-identity cases. Full unattended real-platform behavior is not established while items 7/8 remain blocked. |
+| 17 | Historical counts visible | Actual API and rendered Sources / Sync show ten distinct identified Jobs, seven existing Jobs, three created Jobs, one automatic approval and provider counts. Unmatched evidence is not counted as an application. |
+| 18 | Provider health visible | Actual API: Gmail enabled/connected with success and next run; three board sources disabled/login_required/requires_reauthentication. Dedicated diagnostic CAPTCHA results are documented separately from scheduled source health. |
+| 19 | Backup before backfill | Multiple private pg_dump checkpoints restored independently, including the original pre-upgrade backup; [backup commands and dated results](historical-backfill.md). |
+| 20 | Personal data preserved | Original canonical fingerprints and 316 original external inputs unchanged; completed-run repeat created no canonical rows. Existing volumes and backups retained. |
+| 21 | Full automated suite | 202 SQLite, 202 PostgreSQL, 24 frontend and 17 Chromium tests passed; worker/provider fixtures are synthetic. |
+| 22 | GitHub Actions | Actual Quality #27 green: four jobs including real PostgreSQL, migration roundtrip, production Compose, seed protection, volume persistence, lint/types/build and Terraform validation. |
+| 23 | Credentials/sessions excluded | Pre-publication scan: 199 files, 418 historical blobs, 704 actual private markers, no findings. Live profile directories are outside `/app`, mode 0700; worker UID 1000. `.env` is ignored. |
+| 24 | Unmerged branch PR | Private repository, feature branch, draft [PR #2](https://github.com/jimgod100/australia-whv-job-tracker/pull/2) against main, open and unmerged; verified through GitHub. |
+
+The next real-account gate is successful interactive authentication in each owned profile followed by history verification and an actual scheduled run. Credentials cannot be entered by the worker or copied from ordinary-browser sessions. CAPTCHA/MFA are never automated. Reopening or retrying the same blocked login alone does not establish progress or completion. No paid deployment is needed for this gate.

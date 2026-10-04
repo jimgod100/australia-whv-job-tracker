@@ -450,6 +450,16 @@ Before the reader upgrades, two stable ACL-protected backups (**141,115 bytes**,
 
 The pre-publication scan checked **199 working files / 418 historical blobs / 704 actual private credential and mailbox markers**, with no recognized secrets, actual private-marker matches or missing relative documentation links. `.env` remained ignored. No private captures, restored databases, backups or browser profiles were added to the checkout.
 
+## Remote reader-fix completion and acceptance audit — 5 October 2026
+
+[Quality #27](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37219900612) completed successfully on `bbd3bd7`, with all four jobs green. Actual logs show **202 SQLite tests in 17.86s / 202 PostgreSQL tests in 59.95s / 24 frontend tests / 17 Chromium tests in 21.0s**. Lint, formatting, types, production build, fresh/roundtrip migrations without drift and Terraform checks passed. The production four-service Compose job passed seed idempotency, SQL/API/frontend connectivity and restart/recreation/down-up persistence before browser tests. Real account login was not used in CI.
+
+At **01:26 Asia/Taipei**, the personal source-health API reported a live heartbeat and connected/enabled Gmail. Its latest real scheduled run completed at **01:18:30**, retaining its original **01:01:19** start across upgrades: **15 seen / one new observation / 28 duplicate hits skipped / 13 out-of-range / no ceiling / zero canonical changes**. Next run persisted at **01:38:30**. The other three sources remained disabled/login_required/requires_reauthentication; none had a successful scheduled platform run. Actual profile directories were mode **0700**, outside the source checkout, and the worker ran as UID **1000**.
+
+The API historical aggregate matched the rendered result: **10 identified Jobs / 7 existing / 3 created / 4 needs_review / 296 needs_match**. Per-provider latest history: Gmail 291 observations and one automatic approval; SEEK four; Indeed two; Backpacker eleven. The source report separates finite browser-history imports from scheduled owned-profile health.
+
+The [24-item acceptance audit](automatic-sync.md#acceptance-audit--5-october-2026) explicitly leaves the phase incomplete: real authenticated SEEK/Indeed schedules and broad normal-case unattended tracking are not proven. Current automated creation/approval provenance is verified, while two older immutable Indeed creation events remain legacy/unknown. No historical event was relabeled to hide this limitation. The repository and draft PR remain private/unmerged; no new product feature or paid deployment was added for this audit.
+
 ## Current limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
