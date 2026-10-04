@@ -1,7 +1,9 @@
 """Bounded application-history navigation in a dedicated user-owned local profile."""
 
 import re
+from functools import lru_cache
 from pathlib import Path
+from time import monotonic
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as BrowserError
@@ -36,18 +38,31 @@ def adapter_directory() -> Path:
     return repo / "extension"
 
 
-def install_reader(page: Page, provider: str) -> None:
-    # Inject repository-owned DOM readers only. No remote page scripts/hidden APIs/cookies.
+@lru_cache(maxsize=4)
+def reader_source(provider: str) -> str:
+    """Read repository-owned adapters in a local scope, without script elements.
+
+    The page's CSP/Trusted Types and global variables are left intact. The
+    scoped registry is rebuilt per capture and reads only rendered DOM fields.
+    """
+    if provider not in ADAPTER_NAMES:
+        raise SyncFailure("unavailable")
     adapters = adapter_directory()
-    page.add_script_tag(path=str(adapters / "adapters" / f"{ADAPTER_NAMES[provider]}.js"))
-    page.add_script_tag(path=str(adapters / "capture.js"))
-
-
-def capture(page: Page, offset: int) -> dict:
-    return page.evaluate(
-        "async offset => await globalThis.whvCapture(document, location.href, false, offset)",
-        offset,
+    adapter = (adapters / "adapters" / f"{ADAPTER_NAMES[provider]}.js").read_text(encoding="utf-8")
+    reader = (adapters / "capture.js").read_text(encoding="utf-8")
+    return (
+        "async offset => { const scoped = { crypto: globalThis.crypto }; "
+        "return await (async globalThis => {\n"
+        + adapter
+        + "\n"
+        + reader
+        + "\nreturn await globalThis.whvCapture(document, location.href, false, offset);"
+        "\n})(scoped); }"
     )
+
+
+def capture(page: Page, provider: str, offset: int | None) -> dict:
+    return page.evaluate(reader_source(provider), offset)
 
 
 def explicitly_empty(page: Page, provider: str) -> bool:
@@ -61,6 +76,34 @@ def explicitly_empty(page: Page, provider: str) -> bool:
             re.IGNORECASE,
         )
     )
+
+
+def history_ready(page: Page, provider: str, *, timeout_ms: int = 10000) -> bool:
+    """Wait for rendered history or an explicit empty state, never for network idle.
+
+    Initial SPA redirects and challenges may arrive after DOMContentLoaded.
+    Revalidate each attempt and retry only the reader's empty-DOM error.
+    """
+    deadline = monotonic() + timeout_ms / 1000
+    applied_tab_selected = False
+    while True:
+        validate_history(page, provider)
+        if provider == "indeed" and not applied_tab_selected:
+            tab = page.get_by_role("tab", name="Applied", exact=True)
+            if tab.count() == 1 and tab.is_visible():
+                tab.click(timeout=1000)
+                applied_tab_selected = True
+        if explicitly_empty(page, provider):
+            return False
+        try:
+            capture(page, provider, 0)
+            return True
+        except BrowserError as error:
+            if "No supported visible application records" not in str(error):
+                raise
+            if monotonic() >= deadline:
+                raise SyncFailure("markup_changed") from None
+        page.wait_for_timeout(min(250, max(1, int((deadline - monotonic()) * 1000))))
 
 
 def next_page(page: Page) -> bool:
@@ -96,10 +139,12 @@ def next_page(page: Page) -> bool:
 
 def load_visible_history(page: Page, provider: str) -> bool:
     """Scroll only the history page; return False when the bounded scroll ceiling is hit."""
+    if not history_ready(page, provider):
+        raise SyncFailure("markup_changed")
     previous = -1
     stable = 0
     for _ in range(20):
-        observed = capture(page, 0)["visible_record_count"]
+        observed = capture(page, provider, 0)["visible_record_count"]
         if observed == previous:
             stable += 1
             if stable >= 2:
@@ -156,12 +201,7 @@ def collect_page(_db: Session, run: SyncRun) -> ProviderPage:
             try:
                 page = context.pages[0] if context.pages else context.new_page()
                 page.goto(HISTORY_URLS[run.provider], wait_until="domcontentloaded", timeout=30000)
-                if run.provider == "indeed":
-                    tab = page.get_by_role("tab", name="Applied", exact=True)
-                    if tab.count() == 1:
-                        tab.click(timeout=10000)
-                validate_history(page, run.provider)
-                if explicitly_empty(page, run.provider):
+                if not history_ready(page, run.provider):
                     return ProviderPage()
                 page_number = int(run.cursor.get("page_number", 0))
                 if page_number > 20:
@@ -170,10 +210,9 @@ def collect_page(_db: Session, run: SyncRun) -> ProviderPage:
                     if not next_page(page):
                         raise SyncFailure("markup_changed")
                     validate_history(page, run.provider)
-                install_reader(page, run.provider)
                 scroll_complete = load_visible_history(page, run.provider)
                 offset = int(run.cursor.get("offset", 0))
-                payload = capture(page, offset)
+                payload = capture(page, run.provider, offset)
                 # A final empty batch is valid only when the offset is beyond parsed records.
                 if not payload["events"] and offset < payload["visible_record_count"]:
                     raise SyncFailure("parsing_failure")

@@ -13,25 +13,15 @@ from app.services.sync_display import disable_password_storage, interactive_disp
 from app.services.sync_scheduler import SyncFailure, utc
 from app.sync_connectors.platform import (
     HISTORY_URLS,
-    capture,
-    explicitly_empty,
-    install_reader,
+    history_ready,
     profile_directory,
-    validate_history,
 )
 from app.sync_models import SyncAuthSession, SyncSourceState
 
 
 def verify_history(page: Page, provider: str) -> None:
     page.goto(HISTORY_URLS[provider], wait_until="domcontentloaded", timeout=30000)
-    validate_history(page, provider)
-    if provider == "indeed":
-        tab = page.get_by_role("tab", name="Applied", exact=True)
-        if tab.count() == 1:
-            tab.click(timeout=10000)
-    if not explicitly_empty(page, provider):
-        install_reader(page, provider)
-        capture(page, 0)  # Readability check only; authentication does not import evidence.
+    history_ready(page, provider)  # Readability check only; no evidence import.
 
 
 def authenticate(identifier: str) -> None:

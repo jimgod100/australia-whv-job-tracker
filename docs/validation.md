@@ -428,7 +428,29 @@ After the actual backend/worker rebuild, all four services were healthy. The sam
 
 The pre-publication scan inspected **199 working files / 408 historical blobs / 702 current private credential/mailbox markers** with no findings or broken relative documentation links. Private backups, browser profiles and actual message captures remained outside Git. The real historical recheck was still collecting without an error at this checkpoint; no personal automatic approval is inferred from a running batch.
 
-## Remaining limitations
+## Scoped history reader and personal approval audit — 5 October 2026
+
+Real owned-profile diagnostics reproduced `Page.add_script_tag` failures under the providers' Content Security Policy. The reader now evaluates the same repository DOM adapters in a local scope, without script elements, global mutations, CSP bypass or Trusted Types changes. Nine strict-policy regression cases pass and explicitly prove that forbidden inline scripts remain blocked after capture. Existing page-owned globals remain unchanged. Three delayed-render cases failed before the shared readiness fix; authentication and collection now allow a bounded ten-second render window, immediately stopping on late redirects, passwords or active challenges. Delayed explicit empty histories and permanently unknown layouts have separate coverage.
+
+Actual commands and local results:
+
+- `python -m pytest -q`: **202 SQLite tests passed in 12.53s**.
+- The same command with `TEST_DATABASE_URL` pointing to a disposable PostgreSQL 16 database: **202 tests passed in 52.76s**. No private database was used for pytest.
+- `ruff check .`, `ruff format --check .`, `mypy app`: passed, **77 formatted files / 48 typed source files**.
+- `docker compose up -d --build --wait --wait-timeout 180 backend sync-worker`: actual rebuild/startup passed. The active scheduled Gmail run retained its ID/start/frozen scope and previously seen set (**15 before / 15 after**); both changed files' hashes matched both running images.
+- `docker compose ps`: **all four services healthy**; `docker compose exec -T backend alembic check`: **no new upgrade operations** at `e32849a5d671`.
+- Actual packaged-worker reads using only its existing owned profiles: **SEEK login_required / Indeed login_required / Backpacker captcha**. Before the fix, late-render checks were incorrectly reported as markup/network failures. No source was falsely enabled, no credentials/session cookies were copied and no challenge was bypassed.
+- The production Sources / Sync page loaded successfully after refreshing a transient rebuild-time fetch error; it visibly reported the completed Gmail history and live worker.
+
+The fresh real Gmail historical recheck completed **4 October, 16:57:57 Asia/Taipei** with **291 unique evidence / 1 newly staged / 440 duplicate hits skipped / 0 out-of-range / no limit reached**. It created **one actual personal Job / one system Applied / two immutable history rows**. The audit verified both rules/version/actor and literal-identity provenance, an unknown application date and unverified visa assessments. All **316 original evidence inputs / 56 Jobs / 56 Applications / 109 history / 64 source rows** remained unchanged; older false connector-verification flags were preserved. Same-run reconciliation repeated with **zero new Jobs, approvals, links or entity rows**. The UI's latest four historical reports identify ten distinct Jobs; incomplete evidence is not treated as an application.
+
+Before the reader upgrades, two stable ACL-protected backups (**141,115 bytes**, then **140,523 bytes**) were independently restored, matching migration and all eight counts. The latest checkpoint contains **57 Jobs / 57 Applications / 111 history / 317 external / 65 source / 11 runs / 683 associations / 4 source states**. Dumps, real captures, private hashes and helper scripts remain outside Git; earlier backups and named volumes were retained.
+
+[Quality #26](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37189529443) passed all four jobs on preceding `e15b53a`: actual logs report **185 SQLite (12.07s) / 185 PostgreSQL (73.36s) / 24 frontend / 17 Chromium (17.8s)**, migrations, lint/format/types/build, Terraform validation and real Compose seed/persistence checks. This validates the provider-date correction. Current reader-fix CI is reported through [PR #2 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks) and must be observed separately before attributing remote success to the newer code.
+
+The pre-publication scan checked **199 working files / 418 historical blobs / 704 actual private credential and mailbox markers**, with no recognized secrets, actual private-marker matches or missing relative documentation links. `.env` remained ignored. No private captures, restored databases, backups or browser profiles were added to the checkout.
+
+## Current limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.

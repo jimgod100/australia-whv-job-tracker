@@ -6,6 +6,7 @@ from playwright.sync_api import Browser, Error, sync_playwright
 
 from app.config import settings
 from app.services.sync_scheduler import SyncFailure
+from app.sync_auth import verify_history
 from app.sync_connectors import platform
 
 
@@ -24,6 +25,121 @@ def page_at(browser: Browser, provider: str, html: str):
     return page
 
 
+@pytest.mark.parametrize("provider", ["seek", "indeed", "backpacker_jobboard"])
+def test_authentication_waits_for_initial_history_render(browser: Browser, provider: str) -> None:
+    page = browser.new_page()
+    html = (
+        "<h1>Loading applications</h1><script>setTimeout(() => {"
+        "document.body.innerHTML = `<article data-application-record>"
+        '<span data-field="title">Delayed fixture</span></article>`;}, 300)</script>'
+    )
+    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=html))
+    try:
+        verify_history(page, provider)
+        assert platform.capture(page, provider, 0)["visible_record_count"] == 1
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize(
+    ("content", "outcome"),
+    [
+        ("<p>No applications yet</p>", "empty"),
+        ("<h1>Verify you are human</h1>", "captcha"),
+        ('<input type="password">', "session_expired"),
+    ],
+)
+def test_delayed_empty_or_auth_state_is_not_a_parser_failure(
+    browser: Browser, content: str, outcome: str
+) -> None:
+    page = page_at(browser, "seek", "<p>Loading</p>")
+    try:
+        page.evaluate("html => setTimeout(() => document.body.innerHTML = html, 100)", content)
+        if outcome == "empty":
+            assert not platform.history_ready(page, "seek", timeout_ms=1000)
+        else:
+            with pytest.raises(SyncFailure) as raised:
+                platform.history_ready(page, "seek", timeout_ms=1000)
+            assert raised.value.code == outcome
+    finally:
+        page.close()
+
+
+def test_unknown_initial_markup_has_a_bounded_failure(browser: Browser) -> None:
+    page = page_at(browser, "seek", "<p>Unsupported new layout</p>")
+    try:
+        with pytest.raises(SyncFailure) as raised:
+            platform.history_ready(page, "seek", timeout_ms=50)
+        assert raised.value.code == "markup_changed"
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("provider", ["seek", "indeed", "backpacker_jobboard"])
+@pytest.mark.parametrize(
+    "policy",
+    [
+        "default-src 'self'; script-src 'none'",
+        "script-src 'nonce-fixture'; require-trusted-types-for 'script'",
+        "script-src 'self'; require-trusted-types-for 'script'",
+    ],
+)
+def test_authentication_history_reader_preserves_strict_page_security(
+    browser: Browser, provider: str, policy: str
+) -> None:
+    page = browser.new_page()
+    html = (
+        '<article data-application-record><span data-field="title">Fixture role</span>'
+        '<span data-field="company">Fixture company</span></article>'
+        '<article data-application-record hidden><span data-field="title">Hidden secret</span></article>'
+    )
+    page.route(
+        "**/*",
+        lambda route: route.fulfill(
+            content_type="text/html", body=html, headers={"Content-Security-Policy": policy}
+        ),
+    )
+    try:
+        page.goto(platform.HISTORY_URLS[provider])
+        scripts_before = page.locator("script").count()
+        verify_history(page, provider)
+        first = platform.capture(page, provider, 0)
+        assert len(first["events"]) == first["visible_record_count"] == 1
+        assert first["events"][0]["raw_metadata"]["title"] == "Fixture role"
+        assert first == platform.capture(page, provider, 0)
+        assert "Hidden secret" not in str(first)
+        assert page.locator("script").count() == scripts_before
+        assert page.evaluate(
+            "() => !('whvAdapterRegistry' in globalThis) && !('whvCapture' in globalThis)"
+        )
+        with pytest.raises(Error, match="Content Security Policy|TrustedScript"):
+            page.add_script_tag(content="globalThis.unsafeFixtureScript = true")
+        assert page.evaluate("() => !('unsafeFixtureScript' in globalThis)")
+    finally:
+        page.close()
+
+
+def test_reader_does_not_replace_or_append_to_existing_page_globals(browser: Browser) -> None:
+    page = page_at(
+        browser,
+        "seek",
+        '<article data-application-record><span data-field="title">Fixture role</span></article>',
+    )
+    try:
+        page.evaluate(
+            "() => {globalThis.whvAdapterRegistry = Object.freeze([{provider:'site-owned'}]);"
+            "globalThis.whvCapture = 'site-owned';}"
+        )
+        first = platform.capture(page, "seek", 0)
+        assert first == platform.capture(page, "seek", 0)
+        assert first["events"][0]["raw_metadata"]["title"] == "Fixture role"
+        assert page.evaluate("() => globalThis.whvAdapterRegistry") == [{"provider": "site-owned"}]
+        assert page.evaluate("() => globalThis.whvCapture") == "site-owned"
+        assert page.locator("script").count() == 0
+    finally:
+        page.close()
+
+
 def test_backpacker_real_table_shape_excludes_cover_letter_and_preserves_status(
     browser: Browser,
 ) -> None:
@@ -33,9 +149,8 @@ def test_backpacker_real_table_shape_excludes_cover_letter_and_preserves_status(
     page = page_at(browser, "backpacker_jobboard", html + "</table>")
     try:
         platform.validate_history(page, "backpacker_jobboard")
-        platform.install_reader(page, "backpacker_jobboard")
-        first = platform.capture(page, 0)
-        assert first == platform.capture(page, 0)
+        first = platform.capture(page, "backpacker_jobboard", 0)
+        assert first == platform.capture(page, "backpacker_jobboard", 0)
         assert len(first["events"]) == 3
         assert [item["raw_metadata"]["platform_status"] for item in first["events"]] == [
             "Sent",
@@ -65,13 +180,12 @@ def test_capture_batches_all_visible_records_without_silent_truncation(browser: 
         ),
     )
     try:
-        platform.install_reader(page, "seek")
-        first, second = platform.capture(page, 0), platform.capture(page, 100)
+        first, second = platform.capture(page, "seek", 0), platform.capture(page, "seek", 100)
         assert first["visible_record_count"] == second["visible_record_count"] == 105
         assert len(first["events"]) == 100 and len(second["events"]) == 5
-        assert platform.capture(page, 200)["events"] == []
+        assert platform.capture(page, "seek", 200)["events"] == []
         with pytest.raises(Error, match="at most 100"):
-            page.evaluate("async () => await whvCapture(document, location.href)")
+            platform.capture(page, "seek", None)
     finally:
         page.close()
 
@@ -100,9 +214,8 @@ def test_empty_history_is_explicit_and_unparsed_markup_is_not_empty(browser: Bro
         assert platform.explicitly_empty(page, "indeed")
         page.set_content("<h1>Applications</h1><p>Unexpected new provider layout</p>")
         assert not platform.explicitly_empty(page, "indeed")
-        platform.install_reader(page, "indeed")
         with pytest.raises(Error, match="No supported visible"):
-            platform.capture(page, 0)
+            platform.capture(page, "indeed", 0)
     finally:
         page.close()
 
@@ -115,10 +228,13 @@ def test_next_page_waits_for_ajax_content_before_capture(browser: Browser) -> No
         "<button onclick=\"setTimeout(() => document.querySelector('article span').textContent = 'Second role', 100)\">Next</button>",
     )
     try:
-        platform.install_reader(page, "seek")
-        assert platform.capture(page, 0)["events"][0]["raw_metadata"]["title"] == "First role"
+        assert (
+            platform.capture(page, "seek", 0)["events"][0]["raw_metadata"]["title"] == "First role"
+        )
         assert platform.next_page(page)
-        assert platform.capture(page, 0)["events"][0]["raw_metadata"]["title"] == "Second role"
+        assert (
+            platform.capture(page, "seek", 0)["events"][0]["raw_metadata"]["title"] == "Second role"
+        )
     finally:
         page.close()
 
