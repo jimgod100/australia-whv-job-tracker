@@ -6,11 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.models import Company, ExternalApplicationEvent, Job
 from app.services.duplicates import canonical_url, normalize, normalize_title
+from app.services.email_identity import identifying_metadata
 
 
 def match_event(db: Session, event: ExternalApplicationEvent) -> None:
     candidates: list[tuple[Job, list[str], bool]] = []
-    metadata = event.raw_metadata
+    metadata, literal_confirmation, identity_conflict = identifying_metadata(event)
     company = normalize(metadata.get("company") or "")
     title = normalize_title(metadata.get("title") or "")
     subject = normalize(event.subject)
@@ -71,6 +72,10 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
             reasons.append("Employer email domain matches company website")
             company_match = True
         strong = strong or (company_match and title_match)
+        if literal_confirmation and company_match and title_match:
+            reasons.append("Literal application confirmation identifies company and title")
+        if identity_conflict:
+            strong = False
         if reasons:
             if (
                 event.occurred_at
@@ -99,3 +104,6 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
             else "Insufficient identifying evidence"
         ]
         event.review_status = "needs_match"
+    if identity_conflict:
+        event.review_status = "needs_review"
+        event.match_reasons.append("Conflicting or multiple literal application identities")

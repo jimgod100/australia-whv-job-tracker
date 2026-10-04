@@ -65,6 +65,10 @@ Search is a case-insensitive, escaped title/company/location substring. Filters 
 Known client errors return 404, 409 or a sanitized 422 field/message list. Unexpected errors return a generic 500; only the exception class is logged, avoiding SQL/mailbox/token payloads. URLs must be HTTP(S), without embedded credentials. The API does not retrieve source/job URLs.
 
 
+## Evidence interpretation and creation audit
+
+Evidence interpretation derives a bounded literal recruitment identity from an explicit confirmation sentence without modifying the stored observation. The derived view is shared by matching, job creation and the safe-transition policy. It cannot confer connector trust on conflicting historical captures. Automatically created job drafts audit their initial Not reviewed event with the source evidence, system actor and versioned creation rule; later approvals have separate rule provenance. Public job input cannot supply this internal creation context. Existing immutable events are retained unchanged.
+
 ## Infrastructure validation boundary
 
 The local automatic-sync runtime adds a fourth, isolated service. It shares the business logic and encrypted Gmail store with the API, while browser profiles and short-lived authentication controls live in private named volumes outside source code.

@@ -11,6 +11,7 @@ from app.models import Application, ApplicationEvent, ExternalApplicationEvent, 
 from app.schemas import JobInput
 from app.services.application_evidence import approve_event, capture_snapshot, stage_event
 from app.services.duplicates import normalize, normalize_title
+from app.services.email_identity import identifying_metadata
 from app.services.evidence_matching import match_event
 from app.services.jobs import create_job
 from app.services.system_review import SystemApprovalDecision
@@ -58,16 +59,14 @@ def has_provider_identity(event: ExternalApplicationEvent) -> bool:
 
 
 def verified_match(event: ExternalApplicationEvent, job: Job, *, created_job: bool) -> bool:
+    metadata, _, identity_conflict = identifying_metadata(event)
+    if identity_conflict:
+        return False
     if event.match_confidence != "High" or len(event.candidate_job_ids) != 1:
         return False
-    if event.raw_metadata.get("company") and normalize(event.raw_metadata["company"]) != normalize(
-        job.company
-    ):
+    if metadata.get("company") and normalize(metadata["company"]) != normalize(job.company):
         return False
-    if (
-        event.raw_metadata.get("title")
-        and normalize_title(event.raw_metadata["title"]) != job.normalized_title
-    ):
+    if metadata.get("title") and normalize_title(metadata["title"]) != job.normalized_title:
         return False
     if created_job:
         return True  # No candidates and explicit complete metadata checked before creation.
@@ -87,11 +86,19 @@ def verified_match(event: ExternalApplicationEvent, job: Job, *, created_job: bo
                     for reason in ("Title exact normalized match", "Job title appears in subject")
                 )
             )
-        return "Same thread as previously approved evidence" in event.match_reasons or (
-            "Employer email domain matches company website" in event.match_reasons
-            and any(
-                reason in event.match_reasons
-                for reason in ("Title exact normalized match", "Job title appears in subject")
+        return (
+            (
+                "Literal application confirmation identifies company and title"
+                in event.match_reasons
+                and event.source_type == "application_confirmation"
+            )
+            or "Same thread as previously approved evidence" in event.match_reasons
+            or (
+                "Employer email domain matches company website" in event.match_reasons
+                and any(
+                    reason in event.match_reasons
+                    for reason in ("Title exact normalized match", "Job title appears in subject")
+                )
             )
         )
     external_id = event.raw_metadata.get("external_job_id")
@@ -231,6 +238,10 @@ def reconcile_verified_event(
         return result
     match_event(db, event)
     capture_snapshot(db, event)
+    metadata, literal_confirmation, identity_conflict = identifying_metadata(event)
+    if identity_conflict:
+        result["needs_review"] = 1
+        return result
     job_created = False
     if (
         allow_job_creation
@@ -238,14 +249,14 @@ def reconcile_verified_event(
         and event.proposed_status == "Applied"
         and has_provider_identity(event)
         and explicit_intent(event)
-        and event.raw_metadata.get("company")
-        and event.raw_metadata.get("title")
+        and metadata.get("company")
+        and metadata.get("title")
     ):
         create_job(
             db,
             JobInput(
-                company=event.raw_metadata["company"],
-                title=event.raw_metadata["title"],
+                company=metadata["company"],
+                title=metadata["title"],
                 location=event.raw_metadata.get("location") or "Unknown",
                 state="Unknown",
                 country="Unknown",
@@ -256,6 +267,7 @@ def reconcile_verified_event(
                 raw_advertisement=event.evidence_excerpt,
             ),
             commit=False,
+            creation_evidence=event,
         )
         result["jobs_created"] = 1
         job_created = True
@@ -284,6 +296,8 @@ def reconcile_verified_event(
         return result
     assert event.proposed_status is not None
     rule = f"{event.provider}_exact_{event.proposed_status.lower()}_v1"
+    if literal_confirmation and event.proposed_status == "Applied":
+        rule = "gmail_literal_confirmation_applied_v1"
     if app.status == event.proposed_status:
         existing = lifecycle_event(db, event, app)
         if existing:

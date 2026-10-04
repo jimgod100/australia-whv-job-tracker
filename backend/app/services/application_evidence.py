@@ -9,6 +9,7 @@ from app.evidence_schemas import ApprovalDecision, ExternalEventInput
 from app.models import Application, ApplicationEvent, ExternalApplicationEvent, Job, now
 from app.schemas import ApplicationInput
 from app.serialization import record
+from app.services.email_identity import CONFIRMATION_IDENTITY_RULE, identifying_metadata
 from app.services.evidence_matching import match_event
 from app.services.evidence_proposals import propose
 from app.services.gmail_links import display_url
@@ -170,6 +171,13 @@ def approve_event(
         event.automation_version = decision.automation_version
         changes["external_evidence"]["automation_rule"] = decision.automation_rule
         changes["external_evidence"]["automation_version"] = decision.automation_version
+        identity, literal_confirmation, _ = identifying_metadata(event)
+        if literal_confirmation:
+            changes["external_evidence"].update(
+                identity_rule=CONFIRMATION_IDENTITY_RULE,
+                identified_company=identity["company"],
+                identified_title=identity["title"],
+            )
     history = ApplicationEvent(application_id=app.id, status=app.status, changes=changes)
     db.add(history)
     db.flush()

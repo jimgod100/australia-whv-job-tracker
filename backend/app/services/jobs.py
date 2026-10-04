@@ -11,6 +11,7 @@ from app.models import (
     ApplicationEvent,
     Company,
     Duplicate,
+    ExternalApplicationEvent,
     Job,
     JobSource,
     SourceEvidence,
@@ -18,6 +19,7 @@ from app.models import (
 from app.schemas import ApplicationInput, JobInput
 from app.serialization import record
 from app.services.duplicates import canonical_url, detect_duplicates, normalize, normalize_title
+from app.services.email_identity import CONFIRMATION_IDENTITY_RULE, identifying_metadata
 
 
 def company_for(db: Session, name: str) -> Company:
@@ -53,7 +55,13 @@ def add_source(db: Session, job: Job) -> None:
     )
 
 
-def create_job(db: Session, data: JobInput, *, commit: bool = True) -> Job:
+def create_job(
+    db: Session,
+    data: JobInput,
+    *,
+    commit: bool = True,
+    creation_evidence: ExternalApplicationEvent | None = None,
+) -> Job:
     company = company_for(db, data.company)
     job = Job(
         **data.model_dump(), company_id=company.id, normalized_title=normalize_title(data.title)
@@ -63,9 +71,34 @@ def create_job(db: Session, data: JobInput, *, commit: bool = True) -> Job:
     app = Application(job_id=job.id)
     db.add(app)
     db.flush()
-    db.add(
-        ApplicationEvent(application_id=app.id, status="Not reviewed", changes={"created": True})
-    )
+    changes: dict[str, Any] = {"created": True}
+    if creation_evidence is not None:
+        # Only trusted reconciliation supplies this persisted observation. Creating a
+        # draft is distinct from approving its proposed application status or dates.
+        evidence = creation_evidence
+        rule = f"{evidence.provider}_explicit_job_creation_v1"
+        changes["external_evidence"] = {
+            "id": evidence.id,
+            "provider": evidence.provider,
+            "provider_event_id": evidence.provider_event_id,
+            "provider_thread_id": evidence.provider_thread_id,
+            "occurred_at": evidence.occurred_at.isoformat() if evidence.occurred_at else None,
+            "captured_at": evidence.captured_at.isoformat(),
+            "source_application_date": evidence.raw_metadata.get("application_date"),
+            "review_actor": "system",
+            "automation_rule": rule,
+            "automation_version": 1,
+            "review_note": f"Job draft automatically created by rule {rule}",
+            "description": "Job draft created from explicit company and title evidence; application status and dates remain unapproved.",
+        }
+        _, literal_confirmation, _ = identifying_metadata(evidence)
+        if literal_confirmation:
+            changes["external_evidence"].update(
+                identity_rule=CONFIRMATION_IDENTITY_RULE,
+                identified_company=data.company,
+                identified_title=data.title,
+            )
+    db.add(ApplicationEvent(application_id=app.id, status="Not reviewed", changes=changes))
     add_source(db, job)
     db.flush()
     db.refresh(job)

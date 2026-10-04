@@ -141,7 +141,75 @@ def test_complete_metadata_auto_creates_unknown_assessments(
     assert created["whv_accepted"] is None
     assert created["specified_work_status"] == "Unclear / requires verification"
     assert created["march_2027_suitability"] == "Unknown"
+    history = client.get(f"/jobs/{created['id']}").json()["application"]["history"]
+    assert len(history) == 2
+    creation = next(entry for entry in history if entry["changes"].get("created"))
+    provenance = creation["changes"]["external_evidence"]
+    assert creation["status"] == "Not reviewed"
+    assert provenance["review_actor"] == "system"
+    assert provenance["automation_rule"] == "gmail_explicit_job_creation_v1"
+    assert provenance["automation_version"] == 1
+    assert provenance["provider_event_id"] == observation().provider_event_id
+    assert provenance["occurred_at"].startswith("2026-09-15T08:00:00")
+    approval = next(entry for entry in history if entry["status"] == "Applied")
+    assert approval["changes"]["external_evidence"]["automation_rule"] == "gmail_exact_applied_v1"
+    assert provenance["id"] == approval["changes"]["external_evidence"]["id"]
     assert reconcile(session, observation())["jobs_created"] == 0
+    assert client.get(f"/jobs/{created['id']}").json()["application"]["history"] == history
+
+
+def test_undated_auto_created_job_has_system_audit_without_application_approval(
+    client: TestClient, session: Session
+) -> None:
+    data = observation(
+        provider="indeed",
+        direction="platform",
+        provider_event_id="indeed-undated-new-job",
+        provider_thread_id=None,
+        occurred_at=None,
+        raw_metadata={
+            "company": "Demo Winery",
+            "title": "Vintage Cellar Hand",
+            "external_job_id": "fixture-undated-job",
+            "platform_status": "Applied",
+        },
+    )
+    result = reconcile(session, data)
+    assert result["jobs_created"] == 1 and result["needs_review"] == 1
+    assert result["auto_approved"] == 0
+    created = client.get("/jobs").json()["items"][0]
+    application = client.get(f"/jobs/{created['id']}").json()["application"]
+    assert application["status"] == "Not reviewed" and application["applied_at"] is None
+    assert len(application["history"]) == 1
+    provenance = application["history"][0]["changes"]["external_evidence"]
+    assert provenance["review_actor"] == "system"
+    assert provenance["automation_rule"] == "indeed_explicit_job_creation_v1"
+    assert provenance["automation_version"] == 1
+    assert provenance["occurred_at"] is None and provenance["source_application_date"] is None
+    event = session.get(ExternalApplicationEvent, provenance["id"])
+    assert event is not None and event.review_status == "needs_review"
+    assert event.review_actor is None and event.resulting_application_event_id is None
+    assert created["whv_accepted"] is None
+    assert created["specified_work_status"] == "Unclear / requires verification"
+    repeated = reconcile(session, data)
+    assert repeated["jobs_created"] == 0 and repeated["auto_approved"] == 0
+    assert client.get(f"/jobs/{created['id']}").json()["application"] == application
+
+
+def test_manual_creation_cannot_forge_internal_system_provenance(client: TestClient) -> None:
+    item = job(client)
+    assert item["application"]["history"][0]["changes"] == {"created": True}
+    for field, value in (
+        ("creation_evidence", {"provider": "gmail", "review_actor": "system"}),
+        ("review_actor", "system"),
+        ("automation_rule", "gmail_explicit_job_creation_v1"),
+    ):
+        response = client.post(
+            "/jobs",
+            json={"title": "Fixture role", "company": "Fixture company", field: value},
+        )
+        assert response.status_code == 422
+    assert client.get("/jobs").json()["total"] == 1
 
 
 def test_missing_company_or_title_stays_unmatched(client: TestClient, session: Session) -> None:
