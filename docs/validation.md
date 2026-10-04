@@ -369,6 +369,32 @@ After this run, all original canonical row fingerprints and the 26 original exte
 
 The extended publication audit on `fb09410` inspected **196 working files and 380 historical blobs**, with zero recognized credential findings or broken relative Markdown links. A separate scan checked **700 actual private credential/mailbox markers**, finding none in working files or Git history. GitHub metadata confirmed private visibility and the connector retrieved the committed README with relative screenshot/document links. The current in-app browser was logged out of GitHub and showed the expected private-repository 404, so this checkpoint does not claim a fresh authenticated browser rendering audit; the earlier dated rendered audit remains separate. Curated fictional screenshots were unchanged.
 
+## Creation audit and Engine recovery — 4 October 2026 (Asia/Taipei)
+
+Automatic job creation previously omitted the system actor/rule from its initial Not reviewed history, particularly for undated platform observations that could not proceed to Applied. New trusted creations now record versioned creation provenance in the same transaction. Manual/public job requests cannot forge that context. Existing immutable history is preserved, including the two older Indeed initial events that predate the correction.
+
+A bounded literal Gmail confirmation rule derives company/title from one complete, unquoted confirmation sentence without replacing the original raw metadata or snippet. Its creation and Applied events retain separate rule identifiers and the derived identity. Missing dates cannot approve an application; receipt time is not filled in as a submission date. Quoted examples, forwarded subjects, truncation, repeated identities, conflicting explicit fields and ambiguous existing Jobs are covered by negative tests.
+
+Actual local checks on the changed application code:
+
+- `python -m pytest -q`: **159 SQLite tests passed in 8.64s**.
+- `TEST_DATABASE_URL=<disposable PostgreSQL 16 database> python -m pytest -q`: **159 PostgreSQL tests passed in 46.54s**. No personal database was used by pytest.
+- Ruff lint and formatting passed for **76 Python files**; mypy passed for **48 application source files**.
+- Frontend: **24 unit tests**, ESLint, Prettier and strict TypeScript passed. A subsequent production `npm run build` completed successfully after the host session resumed.
+- Isolated `whv-sync-final-verify`: real Compose build/up, all four health checks, migration head `e32849a5d671` without drift, duplicate-seed protection, restart, force-recreation and down/up with named volumes retained all passed. **17 Chromium tests passed in 8.9s** against its production frontend.
+- The packaged Docker worker reconciled fictional dated Gmail and undated Indeed observations. The former produced distinct system-audited Not reviewed and Applied events; the latter produced only system-audited Not reviewed and kept its application date unknown. Repeats created no additional canonical events. The frontend API proxy returned the same audited histories. This is synthetic service-runtime verification, not a claim of a new real Gmail approval.
+- A separate private backup restore replayed **272 verified Gmail observations**: zero new Jobs/approvals/links, all **109 existing history rows / 315 original external inputs preserved**, and zero new canonical changes on repeat. The identifiable real confirmation with a conflicting earlier observation correctly remained unverified. No existing research-export status or eligibility was promoted automatically.
+
+At the later Windows session resume, Docker Engine was stopped and only workers had an automatic restart policy. Restoring the old configuration restarted a worker without its database. The Compose fix gives **all four services `restart: unless-stopped`**. Installed Docker Desktop was started; personal named volumes were preserved and the changed backend/worker source hashes matched the checkout exactly. Migration remained `e32849a5d671` with no drift.
+
+A real `docker desktop restart --timeout 180` then verified **all four personal services recovered healthy without any Compose up/start command**, preserving their container IDs and the original scheduled Gmail run identity/start/frozen scope. The first verification helper mistakenly requested the proxy's intentionally unavailable `/api/health` and received 404; using the supported `/api/sync/sources` route and repeating the real Engine restart passed the complete check. Direct API health and frontend communication passed. This is actual Engine execution, not configuration parsing.
+
+After recovery, row fingerprints proved **56 Jobs / 56 Applications / 109 immutable history rows / 64 SourceEvidence rows unchanged**. All **315 external input records** matched the independent PostgreSQL backup restore. The second scheduled Gmail run retained its original 4 October 03:09:41 start and committed progress; it was still running at this checkpoint. This run's completion is not claimed here. The earlier completed scheduled run remains separately verified above.
+
+The publication check at this checkpoint inspected **198 working files / 385 historical blobs** with no recognized credentials or broken relative Markdown links; a separate check of **700 actual private credential/mailbox markers** found none. Real snippets, known-message comparisons, private restore data, fingerprints and verification helpers remain outside Git. Curated fictional screenshots were restored after E2E. The current-head remote verification is available through [PR #2 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks); previous #23 success on `923e20f` is not attributed to this new code.
+
+Docker Desktop's Windows login AutoStart preference was observed disabled and was not changed. All container dependencies can now recover when the Engine starts, but a stopped Engine or powered-off computer cannot run local synchronization. See the official [Docker Desktop General startup setting](https://docs.docker.com/desktop/settings-and-maintenance/settings/).
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
