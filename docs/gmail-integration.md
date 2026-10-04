@@ -39,6 +39,8 @@ Sent messages propose Applied/Email with the sent date when application wording 
 
 Gmail profile identity is retained in encrypted credential storage to construct mailbox-aware links when several Google accounts are signed into the browser. New captured links include the mailbox selector. For older evidence, the API returns a separate `resolved_source_url` only when its mailbox namespace matches the connected account; the original captured URL remains unchanged. After disconnection, older `/u/0` links can require manually switching the browser mailbox. Provider URLs contain addresses/message identifiers and are private evidence, not public documentation links.
 
+Observation comparison accepts these two generated Gmail link formats as aliases only after checking HTTPS, the exact Google mail host, expected path, exact message fragment and mailbox namespace. An explicit `authuser` selector must hash to that namespace. Different mailboxes/messages, unexpected URL parameters, hosts or ports remain conflicts. Every other captured field must still match exactly. A new verified historical run can therefore reconcile an unchanged older observation without replacing its URL or retroactively modifying the old run's verification flags.
+
 ## Disconnect and controlled verification
 
 Disconnect attempts Google token revocation, always removes local credentials, and retains evidence/history. If revocation cannot be confirmed, remove app access in Google account settings. OAuth testing-mode refresh tokens may expire under Google policy; reconnect when required.

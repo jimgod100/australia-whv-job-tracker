@@ -395,6 +395,25 @@ The publication check at this checkpoint inspected **198 working files / 385 his
 
 Docker Desktop's Windows login AutoStart preference was observed disabled and was not changed. All container dependencies can now recover when the Engine starts, but a stopped Engine or powered-off computer cannot run local synchronization. See the official [Docker Desktop General startup setting](https://docs.docker.com/desktop/settings-and-maintenance/settings/).
 
+## Legacy Gmail locator verification — 4 October 2026, 16:20 Asia/Taipei
+
+The false original-observation conflict was reproduced with one actual read-only Google message GET, using the existing metadata-only field mask. Every original field matched except the numeric-account versus explicit-mailbox locator. The new comparison validates exact HTTPS Google host, supported path, exact message fragment and mailbox hash; altered content, dates, senders, metadata, wrong mailboxes and unsafe URLs still fail. Captured URLs and old run verification flags are never rewritten. A historical-worker regression also verifies that only the fresh run gains connector trust.
+
+Actual checks on this correction:
+
+- **181 SQLite tests passed in 8.44s**, and **181 tests against disposable PostgreSQL 16 passed in 52.13s**.
+- Ruff lint and formatting passed for 77 files; mypy passed for 48 source files.
+- A fresh real single-message observation on a separate private restore produced **one Job / one system Applied approval / two new history rows**, preserved all **315 original evidence inputs / 109 original history rows**, and repeated with zero additions. Missing application date and WHV/specified-work assessments remained unknown.
+- The actual rebuilt Docker worker passed the same fresh real capture through `tick` and historical reconciliation on a second private restore, with a verified new run/evidence association and the same preservation checks. Both changed source hashes matched the running backend and worker images.
+- Personal backend/worker rebuild and startup passed; all four services were healthy. Migration stayed **e32849a5d671**, `alembic check` found no drift, `/sync` returned HTTP 200 and the supported frontend Sources proxy returned the real worker heartbeat.
+- Before rebuilding/requesting the historical recheck, a new **135,864-byte** ACL-protected PostgreSQL dump was restored independently. All eight counts and migration head matched: **56 Jobs / 56 Applications / 109 history / 315 external events / 64 SourceEvidence / 6 SyncRuns / 335 run associations / 4 source states**. Earlier backups were retained.
+
+The second real scheduled run completed at **16:02:59**, preserving its original 03:09:41 start across Engine interruptions: **16 seen / zero new / 36 duplicate hits skipped / 13 out-of-range skipped / no limit reached / zero canonical changes**. The next check was saved for 16:22:59. A deliberate historical recheck from the original **5 April** start was then queued at 16:18:29 and started at 16:18:37; it uses fresh Google observations and a new actual cutoff. It was still collecting at this checkpoint. Personal automatic approval is not inferred from the separate-restore result.
+
+[Quality #24](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37187772689) passed on preceding commit `68be6df`: actual logs show **159 SQLite / 159 PostgreSQL / 24 frontend / 17 Chromium** tests, lint/format/types/build, migrations without drift, Terraform validation, seed protection and real Docker restart/recreate/down-up persistence. That run validates the Engine recovery changes, not this later locator fix. Current-head remote results are available through [PR #2 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks).
+
+The pre-publication check inspected **199 working files / 399 historical blobs** and **700 actual private credential/mailbox markers**, finding no recognized credentials, actual private-marker matches or broken relative Markdown links. `.env` remained ignored. Both real-message captures, private dumps, separate restores and controlled verification helpers stayed outside Git. The production Sources / Sync page visibly showed the live worker, connected Gmail and the collecting historical recheck; the three job-board worker sources remained disabled/login-required, distinct from their previously captured ordinary-browser history.
+
 ## Remaining limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.

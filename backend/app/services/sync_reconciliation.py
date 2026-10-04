@@ -13,6 +13,7 @@ from app.services.application_evidence import approve_event, capture_snapshot, s
 from app.services.duplicates import normalize, normalize_title
 from app.services.email_identity import identifying_metadata
 from app.services.evidence_matching import match_event
+from app.services.gmail_links import equivalent_message_links
 from app.services.jobs import create_job
 from app.services.system_review import SystemApprovalDecision
 
@@ -175,6 +176,8 @@ def mark_approved(event: ExternalApplicationEvent, history: ApplicationEvent, ru
 
 def same_observation(event: ExternalApplicationEvent, data: ExternalEventInput) -> bool:
     """A verified scan cannot replace an immutable manual observation with the same ID."""
+    if event.provider != data.provider or event.provider_event_id != data.provider_event_id:
+        return False
     for field in (
         "subject",
         "direction",
@@ -196,7 +199,13 @@ def same_observation(event: ExternalApplicationEvent, data: ExternalEventInput) 
             stored = EventMetadata.model_validate(stored).model_dump(mode="json")
         if field == "occurred_at":
             stored = stored.replace(tzinfo=UTC) if stored and stored.tzinfo is None else stored
-        if stored != incoming:
+        if stored != incoming and not (
+            field == "source_url"
+            and event.provider == "gmail"
+            and isinstance(stored, str)
+            and isinstance(incoming, str)
+            and equivalent_message_links(stored, incoming, event.provider_event_id)
+        ):
             return False
     return True
 

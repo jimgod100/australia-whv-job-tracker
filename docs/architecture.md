@@ -69,6 +69,8 @@ Known client errors return 404, 409 or a sanitized 422 field/message list. Unexp
 
 Evidence interpretation derives a bounded literal recruitment identity from an explicit confirmation sentence without modifying the stored observation. The derived view is shared by matching, job creation and the safe-transition policy. It cannot confer connector trust on conflicting historical captures. Automatically created job drafts audit their initial Not reviewed event with the source evidence, system actor and versioned creation rule; later approvals have separate rule provenance. Public job input cannot supply this internal creation context. Existing immutable events are retained unchanged.
 
+The Gmail observation boundary handles one presentation-only compatibility case: legacy numeric-account links and newer explicit-mailbox links may identify the same message. The comparator validates both generated locators against the same mailbox namespace and message identifier; all non-URL fields remain exact comparisons. The original locator is immutable, and only a fresh verified run gains a new run/evidence trust association. This is not a general URL normalization or a relaxation of content conflicts.
+
 ## Infrastructure validation boundary
 
 The local automatic-sync runtime adds a fourth, isolated service. It shares the business logic and encrypted Gmail store with the API, while browser profiles and short-lived authentication controls live in private named volumes outside source code.
