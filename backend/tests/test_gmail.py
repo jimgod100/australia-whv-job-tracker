@@ -1,15 +1,180 @@
 import time
+from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models import now
 from app.services import gmail_adapter
 from app.services.gmail_storage import GmailStorage
+from app.services.sync_scheduler import claim_due
+from app.sync_models import SyncRun, SyncSourceState
 from tests.test_api import job
+
+
+def expired_gmail(session: Session) -> SyncSourceState:
+    source = SyncSourceState(
+        provider="gmail",
+        enabled=True,
+        auth_status="expired",
+        requires_reauthentication=True,
+        consecutive_failures=3,
+        last_error_code="session_expired",
+        last_error_message="The saved provider session expired; sign in again.",
+        last_success_at=now() - timedelta(days=8),
+        next_run_at=now() + timedelta(hours=4),
+        records_seen=9,
+        records_created=2,
+        records_updated=1,
+    )
+    session.add(source)
+    session.commit()
+    return source
+
+
+def complete_fixture_oauth(client: TestClient) -> httpx.Response:
+    start = client.post("/gmail/oauth/start")
+    state = parse_qs(urlsplit(start.json()["authorization_url"]).query)["state"][0]
+    cookie = f"whv_gmail_oauth={client.cookies.get('whv_gmail_oauth')}"
+    return client.post(
+        "/gmail/oauth/callback",
+        json={"code": "fixture-code", "state": state},
+        headers={"Cookie": cookie},
+    )
+
+
+def test_saved_expired_tokens_are_not_reported_connected(
+    client: TestClient, configured: GmailStorage, session: Session
+) -> None:
+    configured.save({"tokens": {"access_token": "fixture-expired"}})
+    expired_gmail(session)
+    result = client.get("/gmail/status")
+    assert result.status_code == 200 and result.json()["connected"] is False
+    assert "fixture-expired" not in result.text
+
+
+@pytest.mark.parametrize(("enabled", "leased"), [(True, False), (False, False), (True, True)])
+def test_successful_oauth_recovers_existing_schedule_without_changing_scope(
+    client: TestClient,
+    configured: GmailStorage,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
+    leased: bool,
+) -> None:
+    def request(method: str, url: str, **kwargs: object) -> dict:
+        if url.endswith("/profile"):
+            return {"emailAddress": "fixture@example.test"}
+        return {
+            "access_token": "fixture-new-access",
+            "refresh_token": "fixture-new-refresh",
+            "expires_in": 3600,
+            "scope": gmail_adapter.SCOPE,
+        }
+
+    monkeypatch.setattr(gmail_adapter, "google_request", request)
+    source = expired_gmail(session)
+    source.enabled = enabled
+    if leased:
+        source.lease_owner = "fixture-existing-owner"
+        source.lease_expires_at = now() + timedelta(minutes=5)
+    original_cursor = {
+        "since": "2026-04-05",
+        "until": "2026-10-02",
+        "max_records": 500,
+        "seen_ids": ["fixture-message"],
+    }
+    run = SyncRun(
+        provider="gmail",
+        kind="historical",
+        status="failed",
+        since=now().date() - timedelta(days=30),
+        started_at=now() - timedelta(hours=1),
+        counts={"seen": 9},
+        cursor=original_cursor,
+        error_code="session_expired",
+    )
+    session.add(run)
+    session.commit()
+    original_success = source.last_success_at
+    original_lease = source.lease_expires_at
+    original_run_id, original_since, original_start = run.id, run.since, run.started_at
+    response = complete_fixture_oauth(client)
+    assert response.status_code == 200 and response.json() == {"connected": True}
+    session.refresh(source)
+    session.refresh(run)
+    assert source.requires_reauthentication is False
+    assert source.enabled == enabled and source.auth_status == (
+        "connected" if enabled else "disabled"
+    )
+    assert source.last_error_code is None and source.last_error_message is None
+    assert source.consecutive_failures == 0
+    assert source.last_success_at == original_success
+    assert (source.records_seen, source.records_created, source.records_updated) == (9, 2, 1)
+    assert source.lease_expires_at == original_lease
+    assert source.lease_owner == ("fixture-existing-owner" if leased else None)
+    assert run.status == "failed" and run.cursor == original_cursor and run.counts == {"seen": 9}
+    assert client.get("/gmail/status").json()["connected"] is True
+    claimed = claim_due(session, "fixture-new-worker", now())
+    if enabled and not leased:
+        assert claimed is not None
+        resumed = claimed[1]
+        assert resumed.id == original_run_id and resumed.since == original_since
+        assert resumed.started_at == original_start and resumed.cursor == original_cursor
+        assert resumed.counts == {"seen": 9}
+    else:
+        assert claimed is None
+
+
+def test_failed_oauth_does_not_clear_required_reauthentication(
+    client: TestClient,
+    configured: GmailStorage,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed_request(method: str, url: str, **kwargs: object) -> dict:
+        raise HTTPException(401, "Gmail authorization expired; reconnect interactively")
+
+    monkeypatch.setattr(gmail_adapter, "google_request", failed_request)
+    source = expired_gmail(session)
+    previous_next = source.next_run_at
+    assert complete_fixture_oauth(client).status_code == 401
+    session.refresh(source)
+    assert source.requires_reauthentication is True and source.auth_status == "expired"
+    assert source.consecutive_failures == 3 and source.next_run_at == previous_next
+    assert source.last_error_code == "session_expired"
+
+
+def test_wrong_mailbox_oauth_cannot_resume_existing_schedule(
+    client: TestClient,
+    configured: GmailStorage,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def request(method: str, url: str, **kwargs: object) -> dict:
+        if url.endswith("/profile"):
+            return {"emailAddress": "different-fixture@example.test"}
+        return {
+            "access_token": "fixture-new",
+            "refresh_token": "fixture-new-refresh",
+            "scope": gmail_adapter.SCOPE,
+            "expires_in": 3600,
+        }
+
+    monkeypatch.setattr(gmail_adapter, "google_request", request)
+    configured.save({"account": "a" * 20, "tokens": {"access_token": "fixture-original"}})
+    source = expired_gmail(session)
+    assert complete_fixture_oauth(client).status_code == 409
+    session.refresh(source)
+    assert source.requires_reauthentication and source.auth_status == "expired"
+    assert configured.load()["account"] == "a" * 20
+    assert configured.load()["tokens"] == {"access_token": "fixture-original"}
+    assert claim_due(session, "fixture-worker", now()) is None
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])

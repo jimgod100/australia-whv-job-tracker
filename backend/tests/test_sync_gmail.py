@@ -1,5 +1,5 @@
 import time
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
@@ -66,7 +66,10 @@ def test_readonly_pagination_resume_and_overlapping_query_deduplication(
 
     monkeypatch.setattr(gmail, "google_request", request)
     run = SyncRun(
-        provider="gmail", since=date.today() - timedelta(days=180), cursor={"max_records": 500}
+        provider="gmail",
+        since=date(2026, 9, 1),
+        started_at=datetime(2026, 10, 2, tzinfo=UTC),
+        cursor={"max_records": 500},
     )
     first = gmail.collect_page(session, run)
     assert len(first.events) == 1 and first.cursor["page_token"] == "fixture-page"
@@ -101,7 +104,15 @@ def test_record_budget_and_missing_metadata_are_explicit(
         )
 
     monkeypatch.setattr(gmail, "google_request", request)
-    page = gmail.collect_page(session, SyncRun(provider="gmail", cursor={"max_records": 1}))
+    page = gmail.collect_page(
+        session,
+        SyncRun(
+            provider="gmail",
+            since=date(2026, 9, 1),
+            started_at=datetime(2026, 10, 2, tzinfo=UTC),
+            cursor={"max_records": 1},
+        ),
+    )
     assert len(page.events) == 1 and page.cursor is None and page.extra_counts["limit_reached"] == 1
     assert page.events[0].raw_metadata.company is None and page.events[0].raw_metadata.title is None
 
@@ -143,7 +154,12 @@ def test_known_approved_threads_find_archived_replies_without_raw_bodies(
         return {}
 
     monkeypatch.setattr(gmail, "google_request", request)
-    run = SyncRun(provider="gmail", since=date.today() - timedelta(days=180), cursor={})
+    run = SyncRun(
+        provider="gmail",
+        since=date(2026, 9, 1),
+        started_at=datetime(2026, 10, 2, tzinfo=UTC),
+        cursor={},
+    )
     for _ in range(50):
         page = gmail.collect_page(session, run)
         if page.events:

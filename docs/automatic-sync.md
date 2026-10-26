@@ -56,6 +56,8 @@ Windows Docker Desktop must itself be running. The current installation was obse
 
 ## Acceptance audit — 5 October 2026
 
+**Operational recheck, 26 October:** Docker Engine had stopped and was started again; all four existing services recovered healthy with their original volumes. Gmail now reports expired authorization and requires interactive reconnect. It is not currently completing scheduled reads. Actual owned-profile probes still return SEEK/Indeed login_required and Backpacker captcha. The dated 5 October results below remain historical evidence, not current authentication claims. The OAuth callback now clears an existing source's reauthentication requirement only after successful same-mailbox authorization, preserving disabled sources, active leases and unfinished-run scope. See the newer [validation checkpoint](validation.md#gmail-reauthentication-recovery--26-october-2026).
+
 The phase remains **incomplete**. This audit follows the original 24 acceptance items; successful synthetic tests do not stand in for authenticated real scheduled job-board access. Runtime observations were refreshed at 01:26 Asia/Taipei. The latest code commit is `bbd3bd7`; [Quality #27](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/37219900612) passed all four jobs.
 
 | Item | Requirement | Evidence and current result |

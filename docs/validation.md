@@ -460,7 +460,25 @@ The API historical aggregate matched the rendered result: **10 identified Jobs /
 
 The [24-item acceptance audit](automatic-sync.md#acceptance-audit--5-october-2026) explicitly leaves the phase incomplete: real authenticated SEEK/Indeed schedules and broad normal-case unattended tracking are not proven. Current automated creation/approval provenance is verified, while two older immutable Indeed creation events remain legacy/unknown. No historical event was relabeled to hide this limitation. The repository and draft PR remain private/unmerged; no new product feature or paid deployment was added for this audit.
 
-## Current limitations
+## Gmail reauthentication recovery — 26 October 2026
+
+The Engine was stopped on re-entry. `docker desktop start --timeout 180` restored the existing four-service project; all services were healthy without recreating or deleting its named volumes. `alembic check` reported no new upgrade operations at `e32849a5d671`. Gmail's actual source state is now expired/session_expired/requires_reauthentication, with the last success still dated 4 October UTC. Therefore earlier successful scheduled reads are historical proof and are not described as current successful operation.
+
+Fresh bounded reads using only the worker's owned profiles returned **SEEK login_required / Indeed login_required / Backpacker captcha**, zero visible records. No credential entry, CAPTCHA handling, cookie transfer or canonical import occurred. Private observations are outside Git. Windows Computer Use could not determine the browser URL confidently and stopped; no Google consent or platform sign-in was automated.
+
+The recovery audit found two implementation defects: `/gmail/status` considered stored expired tokens connected, and successful OAuth did not clear the worker's reauthentication flag. Four regression cases failed before the correction. The callback now unlocks only an existing successfully reauthorized Gmail source, respects disabled sources and active leases, preserves last-success/counters and resumes the exact failed run/cursor through the scheduler. Wrong-mailbox or failed authorization cannot unlock it. No migration or additional permission scope is needed.
+
+The first full-suite run also exposed a date-sensitive test: a fixed September fixture had aged out of the implicit recent-30-day window. The affected historical fixture tests now specify their fixed historical range and cutoff. Production date filters and all existing assertions remain intact.
+
+Actual local checks after correction: **208 SQLite tests passed in 14.14s / 208 disposable PostgreSQL 16 tests passed in 75.16s**, Ruff lint/format passed for 77 files and mypy passed for 48 source files. Tests use fictional OAuth exchanges; they do not claim that the personal grant has been renewed.
+
+Before the runtime update, a new **139,890-byte** ACL-protected custom-format PostgreSQL dump was restored into a separate empty database. All eight counts and the migration head matched: **57 Jobs / 57 Applications / 111 history / 317 external / 65 source / 12 runs / 683 run associations / 4 source states**. Previous backups and browser/credential volumes were retained. No personal fixture or simulated OAuth was run against the personal database.
+
+`docker compose up -d --build --wait --wait-timeout 180 backend sync-worker` actually rebuilt and started the update; all four services were healthy. The changed API file's SHA-256 matched both running images. Direct and frontend-proxied `/gmail/status` both correctly reported disconnected while the actual source remained expired/requires_reauthentication. API health and the production `/sync` route returned successfully, and `alembic check` found no drift. Every full row in all five personal business tables matched the independent restore: **57 Jobs / 57 Applications / 111 history / 65 sources / 317 external events**, including original inputs and review metadata.
+
+The publication scan checked **199 working files / 428 historical blobs / 704 actual private credential and mailbox markers**, finding no recognized credentials, actual private-marker matches or missing relative documentation links. `.env` remained ignored. The renewed personal grant and a resumed real Gmail run still require interactive authorization; local API verification does not establish that human step succeeded. Current-head remote verification is available through [PR #2 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks).
+
+## Current operational limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.
 - Extraction is deterministic and label-based; free prose is preserved for manual entry. URLs are not fetched. Vendor-specific exports require mappings. Imported classifications are claims, not legal assessments.
