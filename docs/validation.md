@@ -502,6 +502,12 @@ Read-only comparison against the independent pre-OAuth restore confirmed all **5
 
 The publication scan checked **200 working files / 435 historical blobs / 991 actual private credential and mailbox markers**, with no recognized secrets, private-marker matches or broken relative documentation links. `.env` remained ignored. The user's blocked-page screenshot, profile-lock archive, captures and database backups remain outside Git.
 
+The supplied refusal also exposed a diagnostic gap: explicit Cloudflare blocks were previously treated as unknown markup, which permitted backoff retries. The reader now classifies the visible block heading plus access-denied text as `provider_blocked`; the scheduler gates further automatic reads, and the existing authentication report displays its sanitized reason. Four additional regression cases cover direct and delayed block pages, stopped retry and quoted/hidden wording that must not trigger a block. Final local checks after this correction passed: **214 SQLite tests in 14.78s / 214 PostgreSQL tests in 73.08s**, Ruff lint/format for 77 files and mypy for 48 files using the backend's project configuration. No real provider was retried to test this change.
+
+The later scheduled Gmail run subsequently completed at **14:11:57 UTC on 27 October** with its original 26 October start retained: **3 seen / 4 duplicate hits / 12 out-of-range / no ceiling / zero new evidence or canonical changes**. Before the provider-block runtime update, a fresh **160,188-byte** ACL-protected dump was restored independently: **57 Jobs / 57 Applications / 111 history / 438 external / 65 source / 13 runs / 822 associations / 4 states**, with migration head `e32849a5d671`. Earlier backups were retained.
+
+The second pre-push scan included the shutdown commit: **200 files / 447 historical blobs / 991 actual private markers**, with no findings or missing relative documentation links. Current-head CI status is available through [PR #2 checks](https://github.com/jimgod100/australia-whv-job-tracker/pull/2/checks); an earlier green run is not used to claim that a later head passed.
+
 ## Current operational limitations
 
 - Production Docker runtime and named-volume lifecycle checks passed both locally on Windows/WSL2 and on the GitHub Linux runner. No infrastructure verification blocker remains. No paid resources or Azure deployment were attempted.

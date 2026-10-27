@@ -72,7 +72,9 @@ def test_failed_provider_does_not_prevent_other_provider_claim(session: Session)
     assert utc(source.next_run_at) > CLOCK + timedelta(minutes=20)
 
 
-@pytest.mark.parametrize("code", ["session_expired", "login_required", "captcha"])
+@pytest.mark.parametrize(
+    "code", ["session_expired", "login_required", "captcha", "provider_blocked"]
+)
 def test_auth_failure_stops_automatic_retry_until_interactive_recovery(
     session: Session, code: str
 ) -> None:

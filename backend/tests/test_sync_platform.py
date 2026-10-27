@@ -46,6 +46,10 @@ def test_authentication_waits_for_initial_history_render(browser: Browser, provi
     [
         ("<p>No applications yet</p>", "empty"),
         ("<h1>Verify you are human</h1>", "captcha"),
+        (
+            "<h1>Sorry, you have been blocked</h1><p>You are unable to access seek.com</p>",
+            "provider_blocked",
+        ),
         ('<input type="password">', "session_expired"),
     ],
 )
@@ -196,6 +200,10 @@ def test_capture_batches_all_visible_records_without_silent_truncation(browser: 
         ('<input type="password">', "session_expired"),
         ("<h1>Verify you are human</h1>", "captcha"),
         ("<h1>Performing security verification</h1><iframe></iframe>", "captcha"),
+        (
+            "<h1>Sorry, you have been blocked</h1><p>You are unable to access seek.com</p>",
+            "provider_blocked",
+        ),
     ],
 )
 def test_active_auth_challenge_stops_processing(browser: Browser, html: str, code: str) -> None:
@@ -204,6 +212,21 @@ def test_active_auth_challenge_stops_processing(browser: Browser, html: str, cod
         with pytest.raises(SyncFailure) as raised:
             platform.validate_history(page, "seek")
         assert raised.value.code == code
+    finally:
+        page.close()
+
+
+def test_security_block_wording_inside_record_is_not_a_provider_refusal(browser: Browser) -> None:
+    page = page_at(
+        browser,
+        "seek",
+        '<article data-application-record><span data-field="title">Security support</span>'
+        "<p>Example error: Sorry, you have been blocked. You are unable to access a service.</p>"
+        "<h1 hidden>Sorry, you have been blocked</h1></article>",
+    )
+    try:
+        platform.validate_history(page, "seek")
+        assert platform.history_ready(page, "seek")
     finally:
         page.close()
 

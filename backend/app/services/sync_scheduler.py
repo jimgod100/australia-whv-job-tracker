@@ -18,6 +18,7 @@ ERRORS = {
     "login_required": "Sign in interactively in the local synchronization browser.",
     "session_expired": "The saved provider session expired; sign in again.",
     "captcha": "The provider requires an interactive security check; automation stopped.",
+    "provider_blocked": "The provider blocked this browser. Automatic retries stopped; restore permitted account access before reconnecting.",
     "markup_changed": "Application-history structure changed; no guessed records were imported.",
     "network_unavailable": "Provider could not be reached; retry is scheduled with backoff.",
     "rate_limited": "Provider rate limit reached; retry is scheduled with backoff.",
@@ -177,7 +178,12 @@ def fail_run(
     code = code if code in ERRORS else "unexpected_error"
     source.last_error_code, source.last_error_message = code, ERRORS[code]
     source.consecutive_failures += 1
-    source.requires_reauthentication = code in {"login_required", "session_expired", "captcha"}
+    source.requires_reauthentication = code in {
+        "login_required",
+        "session_expired",
+        "captcha",
+        "provider_blocked",
+    }
     source.auth_status = (
         "expired"
         if code == "session_expired"

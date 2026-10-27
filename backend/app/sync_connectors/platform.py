@@ -170,6 +170,11 @@ def validate_history(page: Page, provider: str) -> None:
     if any(password.nth(index).is_visible() for index in range(password.count())):
         raise SyncFailure("session_expired")
     text = page.locator("body").inner_text(timeout=10000)
+    headings = page.get_by_role("heading", name="Sorry, you have been blocked", exact=True)
+    if "you are unable to access" in text.casefold() and any(
+        headings.nth(index).is_visible() for index in range(headings.count())
+    ):
+        raise SyncFailure("provider_blocked")
     if any(
         marker in text.casefold()
         for marker in (
