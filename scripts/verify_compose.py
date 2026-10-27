@@ -33,6 +33,12 @@ def main() -> None:
     assert len(sources["items"]) == 4 and all(not source["enabled"] for source in sources["items"])
     assert sources["worker_last_heartbeat"], "The fourth service must report a real heartbeat"
     browser_runtime("initialize")
+    fixture = Path(__file__).parent / "fixtures" / "worker_shutdown.py"
+    subprocess.run(
+        ["docker", "compose", "exec", "-T", "-e", "COMPOSE_SMOKE_DISPOSABLE=1",
+         "sync-worker", "python", "-"],
+        input=fixture.read_text(encoding="utf-8"), text=True, check=True, timeout=60,
+    )
     with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
         assert response.status == 200
     job = request(

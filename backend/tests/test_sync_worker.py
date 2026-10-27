@@ -1,4 +1,6 @@
 import logging
+import signal
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import select
@@ -12,6 +14,34 @@ from app.sync_models import SyncRun, SyncSourceState
 from app.sync_worker import healthy, tick
 from tests.test_sync_reconciliation import observation
 from tests.test_sync_scheduler import enabled
+
+
+def test_sigterm_closes_authentication_helper_and_restores_handler(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    handlers = []
+    manager = Mock()
+    monkeypatch.setattr(sys, "argv", ["sync-worker"])
+    monkeypatch.setattr(sync_worker, "SessionLocal", lambda: session)
+    monkeypatch.setattr(sync_worker, "AuthBrowserManager", lambda: manager)
+
+    def register(kind, handler):
+        handlers.append((kind, handler))
+        return signal.SIG_DFL
+
+    def interrupted_tick(_db: Session, _owner: str) -> bool:
+        assert handlers[0][0] == signal.SIGTERM
+        handlers[0][1](signal.SIGTERM, None)
+        return False
+
+    monkeypatch.setattr(sync_worker.signal, "signal", register)
+    monkeypatch.setattr(sync_worker, "tick", interrupted_tick)
+    sync_worker.main()
+    manager.pump.assert_called_once_with(session)
+    manager.close.assert_called_once_with()
+    assert handlers[-1] == (signal.SIGTERM, signal.SIG_DFL)
 
 
 def test_disabled_worker_heartbeat_without_provider_calls(session: Session) -> None:

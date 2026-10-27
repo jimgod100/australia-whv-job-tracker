@@ -46,10 +46,12 @@ services:
       retries: 15
       start_period: 20s
   sync-worker:
+    hostname: whv-sync-worker
     build:
       context: .
       dockerfile: backend/Dockerfile.sync
     restart: unless-stopped
+    stop_grace_period: 90s
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-whv}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-whv_tracker}
       GMAIL_ENABLED: ${GMAIL_ENABLED:-false}

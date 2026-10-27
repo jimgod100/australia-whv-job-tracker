@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import signal
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -126,18 +127,28 @@ def main() -> None:
             raise SystemExit(0 if healthy(db) else 1)
     owner = str(uuid4())
     manager = AuthBrowserManager()
+    stopping = False
+
+    def stop(_signal: int, _frame: object) -> None:
+        nonlocal stopping
+        stopping = True
+
+    previous_handler = signal.signal(signal.SIGTERM, stop)
     try:
-        while True:
+        while not stopping:
             with SessionLocal() as db:
                 if not options.once:
                     manager.pump(db)
                 worked = tick(db, owner)
             if options.once:
                 break
-            if not worked:
+            if not worked and not stopping:
                 time.sleep(10)
     finally:
-        manager.close()
+        try:
+            manager.close()
+        finally:
+            signal.signal(signal.SIGTERM, previous_handler)
 
 
 if __name__ == "__main__":

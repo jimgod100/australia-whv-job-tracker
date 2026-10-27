@@ -1,6 +1,7 @@
+from contextlib import nullcontext
 from datetime import timedelta
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -8,12 +9,46 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import sync_auth
 from app.config import settings
 from app.models import now
 from app.services.sync_auth_manager import AuthBrowserManager
 from app.services.sync_display import disable_password_storage
 from app.services.sync_storage import control_path, save_control
 from app.sync_models import SyncAuthSession, SyncSourceState
+
+
+def test_authentication_cooperative_stop_closes_browser_without_claiming_connected(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    identifier = client.post("/sync/sources/seek/authenticate", json={}).json()["id"]
+    row = session.get(SyncAuthSession, identifier)
+    row.status = "starting"
+    session.commit()
+    stopped = False
+
+    def navigation(*_args, **_kwargs):
+        nonlocal stopped
+        stopped = True
+
+    page = Mock()
+    page.goto.side_effect = navigation
+    context = Mock()
+    context.pages = [page]
+    engine = Mock()
+    engine.chromium.launch_persistent_context.return_value = context
+    runtime = MagicMock()
+    runtime.__enter__.return_value = engine
+    monkeypatch.setattr(sync_auth, "SessionLocal", lambda: session)
+    monkeypatch.setattr(sync_auth, "profile_directory", lambda _provider: tmp_path)
+    monkeypatch.setattr(sync_auth, "interactive_display", lambda _identifier: nullcontext())
+    monkeypatch.setattr(sync_auth, "sync_playwright", lambda: runtime)
+    sync_auth.authenticate(identifier, lambda: stopped)
+    context.close.assert_called_once_with()
+    page.wait_for_timeout.assert_not_called()
+    source = session.get(SyncSourceState, "seek")
+    assert source.requires_reauthentication and source.auth_status == "login_required"
+    assert session.get(SyncAuthSession, identifier).status != "completed"
 
 
 @pytest.fixture

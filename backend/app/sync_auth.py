@@ -2,6 +2,7 @@
 
 import argparse
 import signal
+from collections.abc import Callable
 from uuid import UUID
 
 from playwright.sync_api import Error as BrowserError
@@ -24,7 +25,9 @@ def verify_history(page: Page, provider: str) -> None:
     history_ready(page, provider)  # Readability check only; no evidence import.
 
 
-def authenticate(identifier: str) -> None:
+def authenticate(identifier: str, stopping: Callable[[], bool] = lambda: False) -> None:
+    if stopping():
+        return
     with SessionLocal() as db:
         session = db.get(SyncAuthSession, identifier)
         if session is None or utc(session.expires_at) <= now() or session.status != "starting":
@@ -44,6 +47,8 @@ def authenticate(identifier: str) -> None:
                 timeout=30000,
             )
             try:
+                if stopping():
+                    return
                 page = context.pages[0] if context.pages else context.new_page()
                 try:
                     page.goto(HISTORY_URLS[provider], wait_until="domcontentloaded", timeout=30000)
@@ -56,7 +61,7 @@ def authenticate(identifier: str) -> None:
                         return
                     session.status = "awaiting_user"
                     db.commit()
-                while context.pages:
+                while context.pages and not stopping():
                     with SessionLocal() as db:
                         session = db.get(SyncAuthSession, identifier)
                         assert session is not None
@@ -112,12 +117,14 @@ def main() -> None:
     )
     parser.add_argument("identifier", type=UUID)
     options = parser.parse_args()
+    stopping = False
 
     def stop(_signal: int, _frame: object) -> None:
-        raise SystemExit(0)
+        nonlocal stopping
+        stopping = True
 
     signal.signal(signal.SIGTERM, stop)
-    authenticate(str(options.identifier))
+    authenticate(str(options.identifier), lambda: stopping)
 
 
 if __name__ == "__main__":
