@@ -1,0 +1,143 @@
+"""Chrome native-message host. Stdlib only; no cookies, network listener or shell input."""
+
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import BinaryIO
+
+MAX_BYTES = 700_000
+
+
+def read_exact(stream: BinaryIO, count: int) -> bytes:
+    parts = bytearray()
+    while len(parts) < count:
+        part = stream.read(count - len(parts))
+        if not part:
+            raise ValueError("Truncated native message")
+        parts.extend(part)
+    return bytes(parts)
+
+
+def read_message(stream: BinaryIO) -> dict:
+    size = struct.unpack("<I", read_exact(stream, 4))[0]
+    if not 1 <= size <= MAX_BYTES:
+        raise ValueError("Invalid native-message size")
+    value = json.loads(read_exact(stream, size))
+    if not isinstance(value, dict):
+        raise ValueError("Native message must be an object")
+    return value
+
+
+def send_message(stream: BinaryIO, value: dict) -> None:
+    content = json.dumps(value, ensure_ascii=False).encode("utf-8")
+    stream.write(struct.pack("<I", len(content)) + content)
+    stream.flush()
+
+
+def forward(config: dict, message: dict, runner: Callable = subprocess.run) -> dict:
+    if set(message) != {"operation", "capture"} or message["operation"] != "stage_capture":
+        raise ValueError("Unsupported native operation")
+    repository = Path(config["repository"]).resolve(strict=True)
+    docker = Path(config["docker"]).resolve(strict=True)
+    endpoint = config["docker_endpoint"]
+    if not isinstance(endpoint, str) or not endpoint.startswith(("npipe:////./pipe/", "unix:///")):
+        raise ValueError("Only a local Docker socket is allowed")
+    compose = repository / "compose.yaml"
+    if not compose.is_file() or not docker.is_file():
+        raise ValueError("Configured local runtime is unavailable")
+    # All process arguments come from installed configuration, never from page content.
+    command = [
+        str(docker),
+        "--host",
+        endpoint,
+        "compose",
+        "--project-directory",
+        str(repository),
+        "-f",
+        str(compose),
+    ]
+    if config.get("project_name"):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,100}", config["project_name"]):
+            raise ValueError("Invalid installed project name")
+        command.extend(["--project-name", config["project_name"]])
+    completed = runner(
+        [*command, "exec", "-T", "backend", "python", "-m", "app.browser_bridge"],
+        input=json.dumps(message["capture"]).encode(),
+        capture_output=True,
+        timeout=45,
+        cwd=repository,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+    )
+    if completed.returncode != 0 or len(completed.stdout) > 4096:
+        raise ValueError("Local Tracker rejected the capture or is unavailable")
+    reply = json.loads(completed.stdout)
+    if (
+        not isinstance(reply, dict)
+        or set(reply) != {"ok", "created", "duplicates", "replayed"}
+        or reply["ok"] is not True
+        or type(reply["created"]) is not int
+        or type(reply["duplicates"]) is not int
+        or not 0 <= reply["created"] <= 100
+        or not 0 <= reply["duplicates"] <= 100
+        or reply["created"] + reply["duplicates"] > 100
+        or type(reply["replayed"]) is not bool
+    ):
+        raise ValueError("Invalid local reply")
+    return reply
+
+
+def serve(
+    config: dict,
+    origin: str,
+    incoming: BinaryIO,
+    outgoing: BinaryIO,
+    runner: Callable = subprocess.run,
+) -> None:
+    try:
+        allowed = config["allowed_origin"]
+        if (
+            not isinstance(allowed, str)
+            or not re.fullmatch(r"chrome-extension://[a-p]{32}/", allowed)
+            or origin != allowed
+        ):
+            raise ValueError("Unregistered extension")
+        response = forward(config, read_message(incoming), runner)
+    except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError):
+        response = {
+            "ok": False,
+            "error": "Local browser bridge unavailable or capture rejected",
+        }
+    send_message(outgoing, response)
+
+
+def main() -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        msvcrt.setmode(sys.stdin.fileno(), os.O_BINARY)
+        msvcrt.setmode(sys.stdout.fileno(), os.O_BINARY)
+    try:
+        config = json.loads(
+            Path(__file__).with_name("bridge-config.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        send_message(
+            sys.stdout.buffer,
+            {"ok": False, "error": "Local browser bridge is not configured"},
+        )
+        return
+    serve(
+        config,
+        sys.argv[1] if len(sys.argv) > 1 else "",
+        sys.stdin.buffer,
+        sys.stdout.buffer,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -49,6 +49,8 @@ All routes use the existing backend authentication boundary. The default persona
 
 ## Data boundaries
 
+Optional native-browser delivery follows the same proposal boundary as manual imports. Its `browser_capture` run records transport identity, original page URL and capture time; it cannot supply a system reviewer or establish provider authentication. [Bridge setup and actual verification](browser-bridge.md) distinguish this direct transport from verified automatic reconciliation.
+
 External payloads cannot supply arbitrary Application fields, SQL instructions or legal eligibility. Approval accepts only bounded application dates, method and document metadata. Email/page content is plain text, never rendered as HTML or passed to an instruction-following model. Metadata keys are explicitly allowlisted. Import/evidence exports contain personal data; keep them private. Full database backups remain the recovery mechanism; the older job-only export does not back up the evidence queue or Gmail credentials.
 
 ## Approval actor provenance (2 October 2026)

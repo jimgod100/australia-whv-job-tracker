@@ -24,6 +24,8 @@ At the owner's request, the failed viewer was closed and the existing ordinary b
 
 ## Optional manual extension
 
+An optional [existing-browser native bridge](browser-bridge.md) now replaces the JSON handoff with **Send to local Tracker** for supported account-history pages. It uses the same capture and staging logic. Its first checkpoint remains explicit user capture/send; it does not establish an authenticated scheduled worker or automatically approve evidence. Preparation, per-user activation, permissions and verification boundaries are documented separately.
+
 The unpacked Manifest V3 extension in `extension/` reads supported records from the page the user opened and authenticated themselves. It requests only `activeTab` and `scripting`. It never reads passwords, cookies, background tabs or hidden records; it makes no backend authenticated scrape or login attempt.
 
 ## Use
