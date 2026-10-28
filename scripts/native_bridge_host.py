@@ -67,7 +67,7 @@ def forward(config: dict, message: dict, runner: Callable = subprocess.run) -> d
         command.extend(["--project-name", config["project_name"]])
     completed = runner(
         [*command, "exec", "-T", "backend", "python", "-m", "app.browser_bridge"],
-        input=json.dumps(message["capture"]).encode(),
+        input=json.dumps(message["capture"], ensure_ascii=False).encode("utf-8"),
         capture_output=True,
         timeout=45,
         cwd=repository,

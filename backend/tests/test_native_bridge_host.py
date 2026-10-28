@@ -16,7 +16,7 @@ ORIGIN = "chrome-extension://" + "a" * 32 + "/"
 
 
 def framed(value: object) -> io.BytesIO:
-    content = json.dumps(value).encode()
+    content = json.dumps(value, ensure_ascii=False).encode()
     return io.BytesIO(struct.pack("<I", len(content)) + content)
 
 
@@ -63,7 +63,10 @@ def test_native_forwarding_has_fixed_command_and_returns_counts_only(tmp_path: P
     docker = tmp_path / "docker-fixture"
     docker.touch()
     received = []
-    capture = {"subject": "literal $(command) & input"}
+    capture = {
+        "subject": "literal $(command) & input",
+        "events": [{"evidence_excerpt": "字" * 2500} for _ in range(60)],
+    }
 
     def runner(command, **kwargs):
         received.append((command, kwargs))
@@ -90,6 +93,7 @@ def test_native_forwarding_has_fixed_command_and_returns_counts_only(tmp_path: P
     assert command[-3:] == ["python", "-m", "app.browser_bridge"]
     assert capture["subject"] not in command
     assert json.loads(options["input"]) == capture
+    assert len(options["input"]) <= host.MAX_BYTES
     assert not options.get("shell") and options["timeout"] == 45
 
 

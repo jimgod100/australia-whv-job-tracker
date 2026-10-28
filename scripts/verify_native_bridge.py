@@ -56,6 +56,7 @@ def main() -> None:
                 "provider_event_id": event_id,
                 "source_type": "platform_status",
                 "direction": "platform",
+                "evidence_excerpt": "Fictional native transport — 測試資料",
                 "raw_metadata": {
                     "title": "Fictional native bridge fixture",
                     "company": "Fictional Bridge Company",
@@ -73,7 +74,9 @@ def main() -> None:
         (directory / "bridge-config.json").write_text(json.dumps(configuration), encoding="utf-8")
 
         def send() -> dict:
-            message = json.dumps({"operation": "stage_capture", "capture": capture}).encode()
+            message = json.dumps(
+                {"operation": "stage_capture", "capture": capture}, ensure_ascii=False
+            ).encode("utf-8")
             command = (
                 [os.environ["COMSPEC"], "/d", "/c", str(directory / "host.cmd"), origin]
                 if os.name == "nt"
@@ -102,6 +105,7 @@ def main() -> None:
         ]
     assert len(records) == 1 and records[0]["review_status"] != "approved"
     assert records[0]["review_actor"] is None
+    assert records[0]["evidence_excerpt"] == capture["events"][0]["evidence_excerpt"]
     with urlopen(api + "/sync/sources", timeout=15) as response:
         assert all(not item["enabled"] for item in json.load(response)["items"])
     print(
