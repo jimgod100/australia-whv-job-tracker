@@ -11,8 +11,9 @@ from app.models import Application, ApplicationEvent, ExternalApplicationEvent, 
 from app.schemas import JobInput
 from app.services.application_evidence import approve_event, capture_snapshot, stage_event
 from app.services.duplicates import normalize, normalize_title
-from app.services.email_identity import identifying_metadata
+from app.services.email_identity import BOARD_CONFIRMATION_RULE, identifying_metadata
 from app.services.evidence_matching import match_event
+from app.services.evidence_proposals import non_job_notification, propose
 from app.services.gmail_links import equivalent_message_links
 from app.services.jobs import create_job
 from app.services.system_review import SystemApprovalDecision
@@ -36,6 +37,8 @@ def occurrence_date(event: ExternalApplicationEvent) -> date | None:
 
 
 def explicit_intent(event: ExternalApplicationEvent) -> bool:
+    if non_job_notification(event):
+        return False
     if event.direction == "platform":
         return event.source_type in {"platform_application", "rejection"} and bool(
             event.proposed_status
@@ -98,6 +101,12 @@ def verified_match(event: ExternalApplicationEvent, job: Job, *, created_job: bo
             )
         return (
             (
+                metadata.get("identity_rule") == BOARD_CONFIRMATION_RULE
+                and event.source_type == "application_confirmation"
+                and "Exact advertised job ID and title in a board confirmation"
+                in event.match_reasons
+            )
+            or (
                 "Literal application confirmation identifies company and title"
                 in event.match_reasons
                 and event.source_type == "application_confirmation"
@@ -247,6 +256,8 @@ def reconcile_verified_event(
         ]
         result["needs_review"] = 1
         return result
+    if non_job_notification(event):
+        propose(db, event)  # Refresh derived fields only; original mail and history stay immutable.
     match_event(db, event)
     capture_snapshot(db, event)
     metadata, literal_confirmation, identity_conflict = identifying_metadata(event)
@@ -309,6 +320,11 @@ def reconcile_verified_event(
     rule = f"{event.provider}_exact_{event.proposed_status.lower()}_v1"
     if literal_confirmation and event.proposed_status == "Applied":
         rule = "gmail_literal_confirmation_applied_v1"
+    elif (
+        metadata.get("identity_rule") == BOARD_CONFIRMATION_RULE
+        and event.proposed_status == "Applied"
+    ):
+        rule = "gmail_board_confirmation_applied_v1"
     if app.status == event.proposed_status:
         existing = lifecycle_event(db, event, app)
         if existing:

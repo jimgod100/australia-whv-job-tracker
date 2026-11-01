@@ -28,6 +28,8 @@ Default intervals: Gmail 20 minutes, SEEK/Indeed 180 minutes, Backpacker 360 min
 
 Migration `c94e18b276a0` follows `a812c4e7b901`; `e32849a5d671` adds run-evidence associations and short-lived authentication-session state. Legacy review fields remain unchanged. Downgrade checks refuse existing system-approved evidence before dropping report tables because the earlier schema cannot represent that provenance truthfully. Use a verified pre-upgrade backup rather than relabeling system approvals.
 
+The additional Backpacker Gmail receipt rule requires an exact sender domain, whole subject/job ID, complete literal receipt template and exactly matching existing Backpacker source ID plus normalized title. It never guesses the employer or application date. Conflicts, multiple matching Jobs and unsafe transitions remain in Activity Inbox. Provenance uses `gmail_backpacker_confirmation_identity_v1` and `gmail_board_confirmation_applied_v1`; see [receipt boundaries](gmail-integration.md#board-receipt-identity-without-an-employer-guess). Non-employment immigration acknowledgments cannot propose Applied. This improves reconciliation, not the authentication state of a separate browser connector.
+
 ## Provider collection and local authentication
 
 Owned-browser readers execute in a local scope without adding script elements or changing page globals. CSP and Trusted Types remain enforced. Authentication verification and collection wait at most ten seconds for an initial rendered history or explicit empty state, checking late login redirects and active challenges on every attempt. Only the reader's no-visible-record error is retried; unknown layouts still fail after the bound.

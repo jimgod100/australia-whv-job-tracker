@@ -16,6 +16,8 @@ Strong signals are exact canonical job URLs, source-scoped external job IDs, an 
 
 A unique strong candidate receives High confidence. Multiple strong candidates require selection; a weak title/company/domain signal is only a candidate suggestion. No opaque numeric score or arbitrary tie-breaker is used. Archived/merged jobs cannot receive new approvals; select the surviving active record. Matching scales with the personal job dataset, not a global search index.
 
+Complete board receipts can also match the exact saved Backpacker job ID and normalized role title across sources, under the bounded [Gmail identity rule](gmail-integration.md#board-receipt-identity-without-an-employer-guess). Missing employer metadata stays missing; this rule cannot create a Job on title alone. Original observations remain immutable, and system history records the identity and approval rules separately.
+
 ## Daily workflow
 
 1. Open **Activity Inbox**. Filter needs review/matching/uncertain/approved/dismissed, provider, outgoing applications, employer updates or platform updates.

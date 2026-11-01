@@ -19,7 +19,7 @@ from app.models import (
 from app.schemas import ApplicationInput, JobInput
 from app.serialization import record
 from app.services.duplicates import canonical_url, detect_duplicates, normalize, normalize_title
-from app.services.email_identity import CONFIRMATION_IDENTITY_RULE, identifying_metadata
+from app.services.email_identity import identity_provenance
 
 
 def company_for(db: Session, name: str) -> Company:
@@ -91,13 +91,7 @@ def create_job(
             "review_note": f"Job draft automatically created by rule {rule}",
             "description": "Job draft created from explicit company and title evidence; application status and dates remain unapproved.",
         }
-        _, literal_confirmation, _ = identifying_metadata(evidence)
-        if literal_confirmation:
-            changes["external_evidence"].update(
-                identity_rule=CONFIRMATION_IDENTITY_RULE,
-                identified_company=data.company,
-                identified_title=data.title,
-            )
+        changes["external_evidence"].update(identity_provenance(evidence))
     db.add(ApplicationEvent(application_id=app.id, status="Not reviewed", changes=changes))
     add_source(db, job)
     db.flush()

@@ -1,6 +1,7 @@
 """Conservative suggestions, never canonical updates or legal assessments."""
 
 import re
+from email.utils import parseaddr
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +9,22 @@ from sqlalchemy.orm import Session
 from app.models import DocumentVersion, ExternalApplicationEvent
 
 
+def non_job_notification(event: ExternalApplicationEvent) -> bool:
+    return (
+        event.direction == "incoming"
+        and parseaddr(event.sender or "")[1].rsplit("@", 1)[-1].casefold() == "homeaffairs.gov.au"
+        and re.match(
+            r"^IMMI Acknowledgement of Application Received\b", event.subject, re.IGNORECASE
+        )
+        is not None
+    )
+
+
 def propose(db: Session, event: ExternalApplicationEvent) -> None:
+    if non_job_notification(event):
+        event.source_type = "uncertain"
+        event.proposed_status, event.proposed_fields = None, {}
+        return
     text = f"{event.subject} {event.evidence_excerpt}".casefold()
     fields: dict[str, str] = {}
     status = None
