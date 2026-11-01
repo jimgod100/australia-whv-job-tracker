@@ -154,7 +154,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. CI uses PostgreSQL. See [actual verification results](docs/validation.md) for checks executed in this environment.
+Backend tests default to isolated SQLite with foreign keys enabled. Set `TEST_DATABASE_URL` to an **empty disposable PostgreSQL database** for integration tests: tests create/drop all application tables. After starting PostgreSQL, wait until `pg_isready` reports accepting connections before running tests; a running container may still be recovering. CI uses a health-checked PostgreSQL service. See [actual verification results](docs/validation.md) for checks executed in this environment.
 
 The current worker branch has passed SQLite/PostgreSQL tests, frontend tests, a production build and 17 Chromium E2E tests against four real Docker services. Container checks also exercised an authenticated local viewer with fictional content and persistent synthetic Chromium sessions through restart/recreation/down-up. See [dated counts and remote CI status](docs/validation.md). These synthetic checks do not establish real job-board login. The personal Gmail backfill and subsequent real system approval are verified separately in the dated report. Azure deployment has not been attempted.
 
@@ -191,7 +191,7 @@ Screenshots captured during local validation are stored in `docs/screenshots/`. 
 ## Roadmap
 
 1. Add and verify Azure identity access, managed secret delivery and a real deployment with a budget alert.
-2. Review the remaining ambiguous Gmail evidence and complete live extension-popup verification where account access permits.
+2. Review remaining ambiguous Gmail evidence and extend the verified ordinary-Chrome Capture/Send transport with durable background scheduling and bounded reconciliation.
 3. Add indexed matching candidate retrieval and a host-authenticated recommendation feed when actual usage requires them.
 
 ## Assessment policy
