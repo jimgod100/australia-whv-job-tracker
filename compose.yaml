@@ -89,7 +89,7 @@ services:
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://backend:8000
-      PUBLIC_ORIGIN: http://localhost:${FRONTEND_PORT:-3000}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:${FRONTEND_PORT:-3000}}
     ports:
       - '127.0.0.1:${FRONTEND_PORT:-3000}:3000'
     depends_on:

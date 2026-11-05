@@ -1,7 +1,7 @@
 """Deterministic reconciliation for connector-verified evidence; no provider writes here."""
 
 import re
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -222,7 +222,11 @@ def same_observation(event: ExternalApplicationEvent, data: ExternalEventInput) 
 
 
 def reconcile_verified_event(
-    db: Session, data: ExternalEventInput, *, allow_job_creation: bool = True
+    db: Session,
+    data: ExternalEventInput,
+    *,
+    allow_job_creation: bool = True,
+    captured_at: datetime | None = None,
 ) -> dict:
     """Caller must be a verified local connector, never the public import endpoint.
 
@@ -233,6 +237,8 @@ def reconcile_verified_event(
         db.execute(text("SELECT pg_advisory_xact_lock(824726190)"))
     event, created = stage_event(db, data)
     db.refresh(event, with_for_update=True)
+    if created and captured_at is not None:
+        event.captured_at = captured_at
     result = {
         "created": int(created),
         "duplicates": int(not created),

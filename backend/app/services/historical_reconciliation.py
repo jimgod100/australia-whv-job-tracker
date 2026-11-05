@@ -17,8 +17,12 @@ from app.services.sync_scheduler import utc
 from app.sync_models import SyncRunEvidence
 
 
-def remember_observation(db: Session, run_id: str, data: ExternalEventInput) -> dict[str, int]:
+def remember_observation(
+    db: Session, run_id: str, data: ExternalEventInput, *, captured_at: datetime | None = None
+) -> dict[str, int]:
     event, created = stage_event(db, data)
+    if created and captured_at is not None:
+        event.captured_at = captured_at
     link = db.get(SyncRunEvidence, (run_id, event.id))
     if link is None:
         link = SyncRunEvidence(

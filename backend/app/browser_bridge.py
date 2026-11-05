@@ -36,7 +36,8 @@ class BrowserCapture(InputModel):
     provider: Literal["seek", "indeed", "backpacker_jobboard"]
     page_url: str = Field(max_length=2048)
     captured_at: datetime
-    events: list[ExternalEventInput] = Field(min_length=1, max_length=100)
+    events: list[ExternalEventInput] = Field(max_length=100)
+    explicitly_empty: bool = False
 
     @model_validator(mode="after")
     def bounded_history_capture(self) -> "BrowserCapture":
@@ -54,6 +55,8 @@ class BrowserCapture(InputModel):
             raise ValueError("Only the fixed provider application-history URL is supported")
         if self.captured_at.utcoffset() is None or self.captured_at > now():
             raise ValueError("Capture time must be timezone-aware and not in the future")
+        if bool(self.events) == self.explicitly_empty:
+            raise ValueError("An empty capture requires an explicit empty-history observation")
         identifiers = set()
         for event in self.events:
             if (
@@ -73,7 +76,12 @@ def stage_capture(db: Session, capture: BrowserCapture) -> dict:
         raise ValueError("Browser bridge is local only")
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(824726190)"))
-    digest = hashlib.sha256(capture.model_dump_json().encode()).hexdigest()
+    # Keep receipts from before explicit empty-history support replay-compatible.
+    digest = hashlib.sha256(
+        capture.model_dump_json(
+            exclude={"explicitly_empty"} if not capture.explicitly_empty else None
+        ).encode()
+    ).hexdigest()
     previous = db.scalar(
         select(SyncRun).where(
             SyncRun.kind == "browser_capture",

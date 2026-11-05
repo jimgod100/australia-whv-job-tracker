@@ -5,7 +5,7 @@ import logging
 import signal
 import time
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -41,6 +41,55 @@ def collect(db: Session, run: SyncRun) -> ProviderPage:
     return platform_page(db, run)
 
 
+def process_page(
+    db: Session, run: SyncRun, page: ProviderPage, *, captured_at: datetime | None = None
+) -> dict[str, int]:
+    """Shared verified-page reconciliation for both owned and ordinary browsers."""
+    if len(page.events) > 100 or any(event.provider != run.provider for event in page.events):
+        raise SyncFailure("parsing_failure")
+    counts = {"seen": len(page.events), **page.extra_counts}
+    for event in sorted(
+        page.events,
+        key=lambda item: (
+            item.occurred_at.isoformat()
+            if item.occurred_at
+            else str(item.raw_metadata.application_date or "9999"),
+            item.provider_event_id,
+        ),
+    ):
+        if run.kind == "historical":
+            result = remember_observation(db, run.id, event, captured_at=captured_at)
+            for key, value in result.items():
+                counts[key] = counts.get(key, 0) + value
+            continue
+        result = reconcile_verified_event(db, event, captured_at=captured_at)
+        staged = db.scalar(
+            select(ExternalApplicationEvent).where(
+                ExternalApplicationEvent.provider == event.provider,
+                ExternalApplicationEvent.provider_event_id == event.provider_event_id,
+            )
+        )
+        assert staged is not None
+        if db.get(SyncRunEvidence, (run.id, staged.id)) is None:
+            db.add(
+                SyncRunEvidence(
+                    run_id=run.id,
+                    external_event_id=staged.id,
+                    job_created=bool(result["jobs_created"]),
+                    auto_approved=bool(result["auto_approved"]),
+                    lifecycle_linked=bool(result["linked"]),
+                    connector_verified=True,
+                )
+            )
+        for key, value in result.items():
+            counts[key] = counts.get(key, 0) + value
+    if run.kind == "historical" and page.cursor is None:
+        db.flush()
+        for key, value in reconcile_history(db, run.id).items():
+            counts[key] = counts.get(key, 0) + value
+    return counts
+
+
 def tick(db: Session, owner: str, collector: Collector = collect) -> bool:
     ensure_sources(db)
     heartbeat = db.get(SyncWorkerHeartbeat, owner)
@@ -56,48 +105,7 @@ def tick(db: Session, owner: str, collector: Collector = collect) -> bool:
     provider, identifier = source.provider, run.id
     try:
         page = collector(db, run)
-        if len(page.events) > 100 or any(event.provider != provider for event in page.events):
-            raise SyncFailure("parsing_failure")
-        counts = {"seen": len(page.events), **page.extra_counts}
-        for event in sorted(
-            page.events,
-            key=lambda item: (
-                item.occurred_at.isoformat()
-                if item.occurred_at
-                else str(item.raw_metadata.application_date or "9999"),
-                item.provider_event_id,
-            ),
-        ):
-            if run.kind == "historical":
-                result = remember_observation(db, identifier, event)
-                for key, value in result.items():
-                    counts[key] = counts.get(key, 0) + value
-                continue
-            result = reconcile_verified_event(db, event)
-            staged = db.scalar(
-                select(ExternalApplicationEvent).where(
-                    ExternalApplicationEvent.provider == event.provider,
-                    ExternalApplicationEvent.provider_event_id == event.provider_event_id,
-                )
-            )
-            assert staged is not None
-            if db.get(SyncRunEvidence, (identifier, staged.id)) is None:
-                db.add(
-                    SyncRunEvidence(
-                        run_id=identifier,
-                        external_event_id=staged.id,
-                        job_created=bool(result["jobs_created"]),
-                        auto_approved=bool(result["auto_approved"]),
-                        lifecycle_linked=bool(result["linked"]),
-                        connector_verified=True,
-                    )
-                )
-            for key, value in result.items():
-                counts[key] = counts.get(key, 0) + value
-        if run.kind == "historical" and page.cursor is None:
-            db.flush()
-            for key, value in reconcile_history(db, identifier).items():
-                counts[key] = counts.get(key, 0) + value
+        counts = process_page(db, run, page)
         finish_page(db, provider, identifier, owner, now(), counts, page.cursor)
     except Exception as error:
         code = error.code if isinstance(error, SyncFailure) else "unexpected_error"

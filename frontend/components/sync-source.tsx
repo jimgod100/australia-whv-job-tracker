@@ -7,17 +7,31 @@ export function timeLabel(value: string | null) {
 
 export function SyncSourceCard({
   source,
+  observedAt,
   busy,
   onToggle,
   onRun,
   onAuthenticate,
+  onUseOwned,
 }: {
   source: SyncSource;
+  observedAt: number;
   busy: boolean;
   onToggle: () => void;
   onRun: () => void;
   onAuthenticate: () => void;
+  onUseOwned: () => void;
 }) {
+  const ordinary = source.collector === "ordinary_chrome";
+  const browserFresh =
+    source.collector_last_seen_at &&
+    observedAt - new Date(source.collector_last_seen_at).getTime() < 3600000;
+  const historyUrls = {
+    seek: "https://au.seek.com/my-activity/applied-jobs",
+    indeed: "https://myjobs.indeed.com/",
+    backpacker_jobboard: "https://www.backpackerjobboard.com.au/applications/",
+    gmail: "https://mail.google.com/",
+  };
   return (
     <section className="panel">
       <h2>
@@ -30,7 +44,29 @@ export function SyncSourceCard({
           {source.auth_status.replaceAll("_", " ")}
         </Badge>
       </h2>
-      <dl className="info-grid">
+      <p className="muted">
+        Collector:{" "}
+        {ordinary
+          ? "Ordinary Chrome extension"
+          : source.provider === "gmail"
+            ? "Read-only Gmail API"
+            : "Docker-owned browser"}
+      </p>
+      {ordinary && (
+        <p className="muted">
+          Last Chrome contact:{" "}
+          {timeLabel(source.collector_last_seen_at ?? null)}. Keep Chrome and
+          Docker running. A stale contact means background checks may not be
+          running.
+        </p>
+      )}
+      {ordinary && source.enabled && !browserFresh && (
+        <p role="status">
+          Chrome collector not recently observed. Open ordinary Chrome and check
+          the extension permissions and local Tracker connection.
+        </p>
+      )}
+      <dl className="facts">
         <div>
           <dt>Last attempt</dt>
           <dd>{timeLabel(source.last_attempt_at)}</dd>
@@ -70,11 +106,34 @@ export function SyncSourceCard({
         >
           Sync {providerLabels[source.provider]} now
         </button>
-        <button className="button" disabled={busy} onClick={onAuthenticate}>
-          {source.auth_status === "connected" ? "Re-authenticate" : "Connect"}{" "}
-          {providerLabels[source.provider]}
-        </button>
+        {ordinary ? (
+          <>
+            <a
+              className="button"
+              href={historyUrls[source.provider]}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open {providerLabels[source.provider]} history
+            </a>
+            <button className="button" disabled={busy} onClick={onUseOwned}>
+              Use Docker browser for {providerLabels[source.provider]}
+            </button>
+          </>
+        ) : (
+          <button className="button" disabled={busy} onClick={onAuthenticate}>
+            {source.auth_status === "connected" ? "Re-authenticate" : "Connect"}{" "}
+            {providerLabels[source.provider]}
+          </button>
+        )}
       </div>
+      {ordinary && (
+        <p className="muted">
+          Sign in on the normal provider page when required, then press
+          Reconnect in the Chrome extension. Only deterministic evidence may
+          update your timeline.
+        </p>
+      )}
     </section>
   );
 }

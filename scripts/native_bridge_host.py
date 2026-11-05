@@ -40,7 +40,14 @@ def send_message(stream: BinaryIO, value: dict) -> None:
 
 
 def forward(config: dict, message: dict, runner: Callable = subprocess.run) -> dict:
-    if set(message) != {"operation", "capture"} or message["operation"] != "stage_capture":
+    operation = message.get("operation")
+    scheduled = operation in {
+        "configure_browser",
+        "poll_browser",
+        "browser_batch",
+        "browser_failure",
+    }
+    if not scheduled and (set(message) != {"operation", "capture"} or operation != "stage_capture"):
         raise ValueError("Unsupported native operation")
     repository = Path(config["repository"]).resolve(strict=True)
     docker = Path(config["docker"]).resolve(strict=True)
@@ -66,8 +73,18 @@ def forward(config: dict, message: dict, runner: Callable = subprocess.run) -> d
             raise ValueError("Invalid installed project name")
         command.extend(["--project-name", config["project_name"]])
     completed = runner(
-        [*command, "exec", "-T", "backend", "python", "-m", "app.browser_bridge"],
-        input=json.dumps(message["capture"], ensure_ascii=False).encode("utf-8"),
+        [
+            *command,
+            "exec",
+            "-T",
+            "backend",
+            "python",
+            "-m",
+            "app.browser_sync" if scheduled else "app.browser_bridge",
+        ],
+        input=json.dumps(message if scheduled else message["capture"], ensure_ascii=False).encode(
+            "utf-8"
+        ),
         capture_output=True,
         timeout=45,
         cwd=repository,
@@ -76,6 +93,65 @@ def forward(config: dict, message: dict, runner: Callable = subprocess.run) -> d
     if completed.returncode != 0 or len(completed.stdout) > 4096:
         raise ValueError("Local Tracker rejected the capture or is unavailable")
     reply = json.loads(completed.stdout)
+    if scheduled:
+        if operation in {"browser_batch", "browser_failure"} and reply == {
+            "ok": False,
+            "code": "lease_expired",
+        }:
+            return reply
+        if not isinstance(reply, dict) or reply.get("ok") is not True:
+            raise ValueError("Invalid local reply")
+        if operation == "poll_browser":
+            work = reply.get("work")
+            valid = set(reply) == {"ok", "work"} and (
+                work is None
+                or (
+                    isinstance(work, dict)
+                    and set(work) == {"provider", "run_id", "owner", "page_url", "sequence"}
+                    and work["provider"] in {"seek", "indeed", "backpacker_jobboard"}
+                    and all(
+                        isinstance(work[k], str) and re.fullmatch(r"[a-f0-9-]{36}", work[k])
+                        for k in ("run_id", "owner")
+                    )
+                    and type(work["sequence"]) is int
+                    and 1 <= work["sequence"] <= 20
+                    and work["page_url"]
+                    == {
+                        "seek": "https://au.seek.com/my-activity/applied-jobs",
+                        "indeed": "https://myjobs.indeed.com/",
+                        "backpacker_jobboard": "https://www.backpackerjobboard.com.au/applications/",
+                    }[work["provider"]]
+                )
+            )
+        elif operation == "browser_batch":
+            valid = (
+                set(reply) == {"ok", "counts", "replayed"}
+                and type(reply["replayed"]) is bool
+                and isinstance(reply["counts"], dict)
+                and set(reply["counts"])
+                <= {
+                    "seen",
+                    "created",
+                    "duplicates",
+                    "jobs_created",
+                    "auto_approved",
+                    "linked",
+                    "matched",
+                    "needs_match",
+                    "needs_review",
+                    "limit_reached",
+                }
+                and all(
+                    type(v) is int
+                    and 0 <= v <= (100 if k in {"seen", "created", "duplicates"} else 2000)
+                    for k, v in reply["counts"].items()
+                )
+            )
+        else:
+            valid = set(reply) == {"ok"}
+        if not valid:
+            raise ValueError("Invalid local reply")
+        return reply
     if (
         not isinstance(reply, dict)
         or set(reply) != {"ok", "created", "duplicates", "replayed"}

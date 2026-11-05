@@ -141,6 +141,39 @@ def test_unrecognized_operations_are_not_executed() -> None:
     assert host.read_message(output)["ok"] is False
 
 
+@pytest.mark.parametrize("reply", [{"ok": True}, {"ok": False, "code": "lease_expired"}])
+def test_scheduled_native_operations_use_only_fixed_browser_sync_module(
+    tmp_path: Path, reply: dict
+):
+    (tmp_path / "compose.yaml").touch()
+    docker = tmp_path / "docker"
+    docker.touch()
+    request = (
+        {"operation": "configure_browser", "provider": "seek", "enabled": True}
+        if reply["ok"]
+        else {"operation": "browser_failure", "provider": "seek"}
+    )
+
+    def runner(command, **kwargs):
+        assert command[-3:] == ["python", "-m", "app.browser_sync"]
+        assert json.loads(kwargs["input"]) == request
+        assert not kwargs.get("shell")
+        return SimpleNamespace(returncode=0, stdout=json.dumps(reply).encode())
+
+    assert (
+        host.forward(
+            {
+                "repository": str(tmp_path),
+                "docker": str(docker),
+                "docker_endpoint": "unix:///var/run/docker.sock",
+            },
+            request,
+            runner,
+        )
+        == reply
+    )
+
+
 @pytest.mark.parametrize(
     "endpoint", ["ssh://remote.example", "tcp://127.0.0.1:2375", "https://remote.example"]
 )

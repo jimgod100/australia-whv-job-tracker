@@ -228,6 +228,7 @@ export function SyncWorkspace() {
         {sources.map((source) => (
           <SyncSourceCard
             source={source}
+            observedAt={observedAt}
             key={source.provider}
             busy={busy}
             onToggle={() =>
@@ -247,6 +248,16 @@ export function SyncWorkspace() {
                     max_records: maximum,
                   }),
                 "Sync queued.",
+              )
+            }
+            onUseOwned={() =>
+              action(
+                () =>
+                  patch(`/sync/sources/${source.provider}`, {
+                    enabled: false,
+                    collector: "owned_browser",
+                  }),
+                "Switched to Docker browser; connect before enabling.",
               )
             }
             onAuthenticate={() => authenticate(source.provider)}

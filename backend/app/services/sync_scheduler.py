@@ -65,12 +65,21 @@ def ensure_sources(db: Session) -> None:
     db.flush()
 
 
-def claim_due(db: Session, owner: str, clock: datetime) -> tuple[SyncSourceState, SyncRun] | None:
+def claim_due(
+    db: Session,
+    owner: str,
+    clock: datetime,
+    *,
+    collector: str = "owned_browser",
+    providers: list[str] | None = None,
+) -> tuple[SyncSourceState, SyncRun] | None:
     """An expired lease resumes its durable running run instead of losing its cursor."""
     clock = utc(clock)
     sources = db.scalars(
         select(SyncSourceState)
         .where(
+            SyncSourceState.collector == collector,
+            SyncSourceState.provider.in_(providers if providers is not None else PROVIDERS),
             SyncSourceState.enabled.is_(True),
             SyncSourceState.requires_reauthentication.is_(False),
             or_(SyncSourceState.next_run_at.is_(None), SyncSourceState.next_run_at <= clock),
@@ -87,6 +96,7 @@ def claim_due(db: Session, owner: str, clock: datetime) -> tuple[SyncSourceState
             .execution_options(synchronize_session="fetch")
             .where(
                 SyncSourceState.provider == source.provider,
+                SyncSourceState.collector == collector,
                 SyncSourceState.enabled.is_(True),
                 SyncSourceState.requires_reauthentication.is_(False),
                 or_(
@@ -136,6 +146,9 @@ def finish_page(
     clock: datetime,
     counts: dict[str, int],
     cursor: dict | None,
+    *,
+    audit: dict | None = None,
+    retain_lease: bool = False,
 ) -> None:
     source = db.scalar(
         select(SyncSourceState).where(SyncSourceState.provider == provider).with_for_update()
@@ -147,7 +160,7 @@ def finish_page(
     run.counts = {key: run.counts.get(key, 0) + value for key, value in counts.items()} | {
         key: value for key, value in run.counts.items() if key not in counts
     }
-    run.cursor = cursor or {}
+    run.cursor = cursor or audit or {}
     source.records_seen = run.counts.get("seen", 0)
     source.records_created = run.counts.get("created", 0)
     source.records_updated = run.counts.get("auto_approved", 0) + run.counts.get("linked", 0)
@@ -162,7 +175,10 @@ def finish_page(
         run.finished_at = utc(clock)
         source.last_success_at = utc(clock)
         source.next_run_at = utc(clock) + interval(provider)
-    source.lease_owner = source.lease_expires_at = None
+    if retain_lease:
+        source.lease_expires_at = utc(clock) + timedelta(minutes=LEASE_MINUTES)
+    else:
+        source.lease_owner = source.lease_expires_at = None
     db.commit()
 
 

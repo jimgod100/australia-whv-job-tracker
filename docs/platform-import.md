@@ -72,3 +72,8 @@ After the user signed into the ordinary Backpacker browser, its real application
 Fresh ordinary-browser captures of **SEEK 4 / Indeed 2 / Backpacker 11** replayed with 17 duplicates and no new canonical changes. No extension installation, manual JSON export, cookie copying or hidden session extraction was needed for this controlled finite import. The optional extension workflow above remains available; unattended checks use the dedicated worker described in [automatic-sync.md](automatic-sync.md), whose real owned job-board authentication is still a separate incomplete gate.
 
 For automated chronology, a displayed application date can date Applied only. A later unsuccessful status without its own event date stays a review proposal; the application date never becomes a rejection date or rejection-ordering timestamp. Existing immutable captures and canonical history are preserved.
+
+
+## Optional ordinary Chrome collector
+
+Version 1.2 adds a separately selected ordinary-Chrome collector using per-source optional website permission, a durable per-provider queue and the existing database scheduler/reconciliation. The Docker worker continues to own Gmail and unchanged browser sources. Manual captures cannot claim system approval; leased native batches use the shared policy and preserve original capture/occurrence times. See [trust boundary, limits, setup and actual verification gates](browser-bridge.md#optional-background-collector). Real background activation is separate from synthetic test results and the earlier manual transport proof.

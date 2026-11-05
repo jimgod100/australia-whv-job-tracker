@@ -1,5 +1,57 @@
 import { expect, test } from "@playwright/test";
 
+test("ordinary Chrome source shows collector contact and safe reauthentication", async ({
+  page,
+}, info) => {
+  await page.route("**/api/sync/sources", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          {
+            provider: "seek",
+            enabled: true,
+            collector: "ordinary_chrome",
+            collector_last_seen_at: null,
+            auth_status: "login_required",
+            last_attempt_at: null,
+            last_success_at: null,
+            next_run_at: null,
+            records_seen: 0,
+            records_created: 0,
+            records_updated: 0,
+            consecutive_failures: 1,
+            requires_reauthentication: true,
+            last_error_code: "login_required",
+            last_error_message: "Sign in using your normal Chrome profile.",
+          },
+        ],
+        worker_last_heartbeat: new Date().toISOString(),
+      }),
+    }),
+  );
+  await page.goto("/sync");
+  await expect(
+    page.getByText("Collector: Ordinary Chrome extension"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Chrome collector not recently observed/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open SEEK history" }),
+  ).toHaveAttribute("href", "https://au.seek.com/my-activity/applied-jobs");
+  await expect(
+    page.getByRole("button", { name: "Sync SEEK now" }),
+  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Connect SEEK" })).toHaveCount(
+    0,
+  );
+  await page.screenshot({
+    path: info.outputPath("ordinary-chrome-sync.png"),
+    fullPage: true,
+  });
+});
+
 test("Sources / Sync shows the fourth service heartbeat and explicit backfill controls", async ({
   page,
 }) => {

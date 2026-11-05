@@ -11,5 +11,12 @@
   <button id="send-local" disabled>Send to local Tracker</button>
   <p><a href="http://localhost:3000/activity" target="_blank" rel="noreferrer">Open local Activity Inbox</a></p>
   <p>Send directly through the optional local bridge, or upload JSON in Activity Inbox. Imported evidence awaits review.</p>
-  <script src="popup.js"></script>
+  <hr><h2 style="font-size:18px">Background synchronization</h2>
+  <p>Uses this Chrome profile's login. Only fixed application-history pages are read. Keep Chrome and Docker running. Deterministic evidence may update applications automatically; uncertain evidence stays in Activity Inbox.</p>
+  <p><button id="sync-seek">Enable SEEK</button> <button id="stop-seek">Disable SEEK</button></p>
+  <p><button id="sync-indeed">Enable Indeed</button> <button id="stop-indeed">Disable Indeed</button></p>
+  <p><button id="sync-backpacker_jobboard">Enable Backpacker</button> <button id="stop-backpacker_jobboard">Disable Backpacker</button></p>
+  <p id="background-status" role="status"></p>
+  <p>For expired sessions, sign in on the provider's normal page, then press Reconnect here. Passwords, cookies, MFA and CAPTCHA are never handled by the collector.</p>
+  <script src="popup.js"></script><script src="background-settings.js"></script>
 </body></html>

@@ -93,3 +93,44 @@ it("provider disable is explicit and retains evidence", async () => {
   );
   expect(post).not.toHaveBeenCalled();
 });
+
+it("ordinary Chrome reauthentication opens normal history and offers explicit collector fallback", async () => {
+  const original = vi.mocked(api).getMockImplementation()!;
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path === "/sync/sources")
+      return {
+        items: [
+          {
+            ...source,
+            provider: "seek",
+            collector: "ordinary_chrome",
+            collector_last_seen_at: null,
+          },
+        ],
+        worker_last_heartbeat: new Date().toISOString(),
+      };
+    return original(path);
+  });
+  render(<SyncWorkspace />);
+  const history = await screen.findByRole("link", {
+    name: "Open SEEK history",
+  });
+  expect(history).toHaveAttribute(
+    "href",
+    "https://au.seek.com/my-activity/applied-jobs",
+  );
+  expect(screen.getByText(/Last Chrome contact: Not yet/)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Re-authenticate SEEK" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Use Docker browser for SEEK" }),
+  );
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith("/sync/sources/seek", {
+      enabled: false,
+      collector: "owned_browser",
+    }),
+  );
+  expect(post).not.toHaveBeenCalled();
+});

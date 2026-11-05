@@ -96,3 +96,8 @@ The phase remains **incomplete**. This audit follows the original 24 acceptance 
 | 24 | Unmerged branch PR | Private repository, feature branch, draft [PR #2](https://github.com/jimgod100/australia-whv-job-tracker/pull/2) against main, open and unmerged; verified through GitHub. |
 
 The next real-account gate is successful interactive authentication in each owned profile followed by history verification and an actual scheduled run. Credentials cannot be entered by the worker or copied from ordinary-browser sessions. CAPTCHA/MFA are never automated. Reopening or retrying the same blocked login alone does not establish progress or completion. No paid deployment is needed for this gate.
+
+
+## Optional ordinary Chrome collector
+
+Version 1.2 adds a separately selected ordinary-Chrome collector using per-source optional website permission, a durable per-provider queue and the existing database scheduler/reconciliation. The Docker worker continues to own Gmail and unchanged browser sources. Manual captures cannot claim system approval; leased native batches use the shared policy and preserve original capture/occurrence times. See [trust boundary, limits, setup and actual verification gates](browser-bridge.md#optional-background-collector). Real background activation is separate from synthetic test results and the earlier manual transport proof.

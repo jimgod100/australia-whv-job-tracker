@@ -15,6 +15,10 @@ class SyncSourceState(Base):
     __tablename__ = "sync_source_states"
     provider: Mapped[str] = mapped_column(String(30), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    collector: Mapped[str] = mapped_column(
+        String(30), default="owned_browser", server_default="owned_browser"
+    )
+    collector_last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     auth_status: Mapped[str] = mapped_column(String(30), default="disabled")
     last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

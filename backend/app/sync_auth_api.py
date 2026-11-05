@@ -27,6 +27,10 @@ def request_authentication(provider: SyncProvider, db: DB) -> dict:
         db.execute(text("SELECT pg_advisory_xact_lock(824726191)"))
     source = db.get(SyncSourceState, provider)
     assert source is not None
+    if source.collector == "ordinary_chrome":
+        raise HTTPException(
+            409, "Sign in using ordinary Chrome, then reconnect this provider in the extension"
+        )
     if source.lease_expires_at and utc(source.lease_expires_at) > now():
         raise HTTPException(409, "A provider check is running; retry after it finishes")
     active = db.scalar(

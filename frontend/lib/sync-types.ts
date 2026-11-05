@@ -9,6 +9,8 @@ export type SyncSource = {
   provider: SyncProvider;
   enabled: boolean;
   auth_status: string;
+  collector?: "owned_browser" | "ordinary_chrome";
+  collector_last_seen_at?: string | null;
   last_attempt_at: string | null;
   last_success_at: string | null;
   next_run_at: string | null;

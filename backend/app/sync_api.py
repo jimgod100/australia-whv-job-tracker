@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field, model_validator
@@ -8,7 +9,7 @@ from app.evidence_api import DB
 from app.models import ExternalApplicationEvent, now
 from app.schemas import InputModel
 from app.serialization import record
-from app.services.sync_scheduler import SyncProvider, ensure_sources
+from app.services.sync_scheduler import SyncProvider, ensure_sources, utc
 from app.sync_models import (
     AUTH_ACTIVE,
     SyncAuthSession,
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/sync", tags=["Local application synchronization"])
 
 class SourceUpdate(InputModel):
     enabled: bool
+    collector: Literal["owned_browser", "ordinary_chrome"] | None = None
 
 
 class RunRequest(InputModel):
@@ -66,6 +68,31 @@ def configure_source(provider: SyncProvider, data: SourceUpdate, db: DB) -> dict
     ensure_sources(db)
     source = db.get(SyncSourceState, provider)
     assert source is not None
+    if data.collector and data.collector != source.collector:
+        if provider == "gmail" or (
+            source.lease_expires_at and utc(source.lease_expires_at) > now()
+        ):
+            raise HTTPException(409, "Collector cannot change while this provider is active")
+        active = db.scalar(
+            select(SyncAuthSession.id).where(
+                SyncAuthSession.provider == provider,
+                SyncAuthSession.status.in_(AUTH_ACTIVE),
+                SyncAuthSession.expires_at > now(),
+            )
+        )
+        if active:
+            raise HTTPException(409, "Close the authentication session before changing collectors")
+        for run in db.scalars(
+            select(SyncRun).where(
+                SyncRun.provider == provider, SyncRun.status.in_(["running", "queued", "failed"])
+            )
+        ):
+            run.status, run.finished_at = "cancelled", now()
+        source.collector = data.collector
+        source.collector_last_seen_at = None
+        source.lease_owner = source.lease_expires_at = None
+    if not data.enabled and source.collector == "ordinary_chrome":
+        source.lease_owner = source.lease_expires_at = None
     source.enabled = data.enabled
     source.auth_status = "unknown" if data.enabled else "disabled"
     if data.enabled:

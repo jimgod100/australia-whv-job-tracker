@@ -10,7 +10,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from prepare_browser_bridge import prepare
@@ -73,9 +73,9 @@ def main() -> None:
         configuration["project_name"] = project
         (directory / "bridge-config.json").write_text(json.dumps(configuration), encoding="utf-8")
 
-        def send() -> dict:
+        def send(payload: dict | None = None) -> dict:
             message = json.dumps(
-                {"operation": "stage_capture", "capture": capture}, ensure_ascii=False
+                payload or {"operation": "stage_capture", "capture": capture}, ensure_ascii=False
             ).encode("utf-8")
             command = (
                 [os.environ["COMSPEC"], "/d", "/c", str(directory / "host.cmd"), origin]
@@ -99,6 +99,65 @@ def main() -> None:
         assert send() == {"ok": True, "created": 0, "duplicates": 1, "replayed": True}
         capture["capture_id"] = str(uuid4())
         assert send() == {"ok": True, "created": 0, "duplicates": 1, "replayed": False}
+        assert send({"operation": "configure_browser", "provider": "seek", "enabled": True}) == {
+            "ok": True
+        }
+        try:
+            work = send({"operation": "poll_browser", "providers": ["seek"]})["work"]
+            assert work and work["provider"] == "seek"
+            automatic = json.loads(json.dumps(capture))
+            automatic["capture_id"] = str(uuid4())
+            automatic["captured_at"] = datetime.now(UTC).isoformat()
+            automatic_id = "native-scheduled-fixture-" + str(uuid4())
+            automatic["events"][0]["provider_event_id"] = automatic_id
+            automatic["events"][0]["raw_metadata"].update(
+                title="Fictional Scheduled Cellar Hand", application_date="2026-09-15"
+            )
+            payload = {
+                "operation": "browser_batch",
+                **{k: work[k] for k in ("provider", "run_id", "owner", "sequence")},
+                "capture": automatic,
+                "final": True,
+            }
+            reply = send(payload)
+            assert reply["counts"]["auto_approved"] == reply["counts"]["jobs_created"] == 1
+            assert send(payload) == {"ok": True, "counts": {}, "replayed": True}
+            with urlopen(api + "/activity?provider=seek&page_size=100", timeout=15) as response:
+                event = next(
+                    e
+                    for e in json.load(response)["items"]
+                    if e["provider_event_id"] == automatic_id
+                )
+            assert (
+                event["review_actor"] == "system"
+                and event["automation_rule"] == "seek_exact_applied_v1"
+            )
+            with urlopen(api + "/jobs/" + event["matched_job_id"], timeout=15) as response:
+                job = json.load(response)
+            assert (
+                job["application"]["status"] == "Applied"
+                and job["application"]["applied_at"] == "2026-09-15"
+            )
+            assert job["specified_work_status"] == "Unclear / requires verification"
+            with urlopen(Request(api + "/jobs/" + job["id"], method="DELETE"), timeout=15):
+                pass
+        finally:
+            assert send(
+                {"operation": "configure_browser", "provider": "seek", "enabled": False}
+            ) == {"ok": True}
+            with urlopen(
+                Request(
+                    api + "/sync/sources/seek",
+                    data=b'{"enabled":false,"collector":"owned_browser"}',
+                    headers={"Content-Type": "application/json"},
+                    method="PATCH",
+                ),
+                timeout=15,
+            ):
+                pass
+        print(
+            "Leased native scheduler, system approval, immutable replay and collector fallback passed on real PostgreSQL"
+        )
     with urlopen(api + "/activity?provider=seek&page_size=100", timeout=15) as response:
         records = [
             row for row in json.load(response)["items"] if row["provider_event_id"] == event_id
@@ -109,7 +168,7 @@ def main() -> None:
     with urlopen(api + "/sync/sources", timeout=15) as response:
         assert all(not item["enabled"] for item in json.load(response)["items"])
     print(
-        "Native framed transport, real PostgreSQL staging and repeat-capture deduplication passed; no canonical approval or provider authentication claimed"
+        "Manual native staging retained its review boundary; leased synthetic approval and replay passed separately"
     )
 
 
