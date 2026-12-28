@@ -149,7 +149,7 @@ The previous infrastructure baseline passed local and remote CI with 40 backend 
 
 ## GitHub readiness
 
-The [GitHub repository](https://github.com/jimgod100/australia-whv-job-tracker) is private during validation and retains the complete history, including `87ceacf` and `0c9979d`. Cloning requires authorized GitHub access. Local environment files, databases, dependency directories, build outputs and Terraform state are ignored. The example password is for disposable/local use only.
+The [GitHub repository](https://github.com/jimgod100/australia-whv-job-tracker) is public, so anyone can view and clone it and retains the complete history, including `87ceacf` and `0c9979d`. Local environment files, databases, dependency directories, build outputs and Terraform state are ignored. The example password is for disposable/local use only.
 
 PRs and pushes to `main` run lint, type checks, tests, build and infrastructure validation. The backend job runs the same suite against **a real PostgreSQL 16 service**. The browser job builds all services and checks migrations, seed idempotency, frontend/API connectivity and named-volume persistence after restart, recreation and down/up. `scripts/verify_compose.py` requires `COMPOSE_SMOKE_DISPOSABLE=1` because it creates synthetic data and restarts the stack; it never deletes the volume. [Quality run #2](https://github.com/jimgod100/australia-whv-job-tracker/actions/runs/36084389962) passed all four jobs. The manual image workflow publishes to GHCR only when explicitly triggered; it does not deploy Azure.
 
