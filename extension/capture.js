@@ -1,5 +1,5 @@
 /* Read DOM text only. No page script execution, login, cookies, backend scraping or mailbox access. */
-globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
+globalThis.whvCapture = async function capture(doc, pageUrl, generic = false, batchOffset = null) {
   const url = new URL(pageUrl);
   if (!["https:", "http:"].includes(url.protocol))
     throw new Error("Only visible HTTP(S) pages can be captured.");
@@ -28,13 +28,16 @@ globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
       ? (element.innerText ?? element.textContent ?? "").trim()
       : null;
   };
-  const records = (
+  const allRecords = (
     typeof adapter.records === "function"
       ? adapter.records(doc)
       : [...doc.querySelectorAll(adapter.records)]
   ).filter(visible);
-  if (records.length > 100)
+  if (batchOffset !== null && (!Number.isInteger(batchOffset) || batchOffset < 0))
+    throw new Error("Invalid capture batch offset.");
+  if (allRecords.length > 100 && batchOffset === null)
     throw new Error("Capture at most 100 visible records per page.");
+  const records = batchOffset === null ? allRecords : allRecords.slice(batchOffset, batchOffset + 100);
   const events = [];
   const exactDate = (value) =>
     value &&
@@ -86,9 +89,9 @@ globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
       !Number.isNaN(Date.parse(rawDate))
     )
       occurred = new Date(rawDate).toISOString();
-    const externalId = jobUrl ? adapter.externalId(jobUrl) : null;
-    if (!title && !company && !jobUrl) continue;
-    const identity = JSON.stringify([
+    const externalId = extracted?.externalId ?? (jobUrl ? adapter.externalId(jobUrl) : null);
+    if (!title && !company && !jobUrl && !extracted?.applicationId) continue;
+    const identityParts = [
       adapter.provider,
       url.hostname,
       externalId ?? jobUrl,
@@ -96,7 +99,9 @@ globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
       company,
       rawDate,
       status,
-    ]);
+    ];
+    if (extracted?.applicationId) identityParts.push(extracted.applicationId);
+    const identity = JSON.stringify(identityParts);
     const bytes = await crypto.subtle.digest(
       "SHA-256",
       new TextEncoder().encode(identity),
@@ -119,6 +124,7 @@ globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
       subject: [title, company].filter(Boolean).join(" — "),
       occurred_at: status?.toLowerCase() === "applied" ? occurred : null,
       raw_metadata: {
+        ...(extracted?.applicationId ? { platform_application_id: extracted.applicationId } : {}),
         title,
         company,
         external_job_id: externalId,
@@ -136,9 +142,9 @@ globalThis.whvCapture = async function capture(doc, pageUrl, generic = false) {
         .slice(0, 4000),
     });
   }
-  if (!events.length)
+  if (!events.length && !(batchOffset !== null && allRecords.length > 0 && batchOffset >= allRecords.length))
     throw new Error(
       "No supported visible application records found. No data sent. Export/copy visible records manually; site markup may have changed.",
     );
-  return { events };
+  return batchOffset === null ? { events } : { events, visible_record_count: allRecords.length };
 };

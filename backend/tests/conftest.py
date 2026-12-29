@@ -43,6 +43,16 @@ def client() -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture
+def session(client: TestClient) -> Generator[Session, None, None]:
+    sessions = app.dependency_overrides[get_db]()
+    db = next(sessions)
+    try:
+        yield db
+    finally:
+        sessions.close()
+
+
+@pytest.fixture
 def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> GmailStorage:
     monkeypatch.setattr(settings, "gmail_enabled", True)
     monkeypatch.setattr(settings, "gmail_client_id", "fixture-client")

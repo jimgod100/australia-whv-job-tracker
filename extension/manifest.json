@@ -1,8 +1,27 @@
 {
   "manifest_version": 3,
-  "name": "WHV Tracker — Visible Application Evidence",
-  "version": "1.0.0",
-  "description": "Capture visible application-history records for human review in your local WHV Tracker.",
-  "permissions": ["activeTab", "scripting"],
-  "action": { "default_popup": "popup.html" }
+  "name": "WHV Tracker \u2014 Visible Application Evidence",
+  "version": "1.2.0",
+  "description": "Capture or schedule local application-history evidence with conservative reconciliation.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "optional_permissions": [
+    "nativeMessaging"
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA22MYG5XglzLB8DempCRD+3ZBviv4iraTKldixmDoQV9sUqeHHB1Fhz/RFUcw2mnUxeb2nkkuZSfn/q7qdd10G60tUI+EHgTl7m5w/ROFQVTaiOr0zVKxDX5HBVV1aq1Mp21hftaTjyXAoMnpNtMxUEqKg+fgcI0VLnOoUAmqj9Ix4YGYJad8MrQpYVKkHTDn8lhomfSUYSpj33UnAvBfVPq8KztMVT6eeekFQ5CPZR4O9Vpiaut/Qgq0CchFFZuxRG1OJP12gl9xIcJ5rZ67BmLx6RTygk1N34n2/q4+fxH9Ado2bRl+n6zRcWRDVHiX0H/HN7wNw/X238YXk0m23QIDAQAB",
+  "optional_host_permissions": [
+    "https://au.seek.com/*",
+    "https://myjobs.indeed.com/*",
+    "https://www.backpackerjobboard.com.au/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
 }

@@ -3,9 +3,11 @@ from datetime import date
 
 from fastapi import APIRouter, Request, Response
 from pydantic import Field
+from sqlalchemy import select
 
 from app.config import settings
 from app.evidence_api import DB
+from app.models import now
 from app.schemas import InputModel
 from app.services.gmail_adapter import (
     DEFAULT_QUERY,
@@ -16,6 +18,7 @@ from app.services.gmail_adapter import (
     sync_page,
 )
 from app.services.gmail_storage import GmailStorage
+from app.sync_models import SyncSourceState
 
 router = APIRouter(prefix="/gmail", tags=["Gmail read-only integration"])
 COOKIE = "whv_gmail_oauth"
@@ -32,14 +35,16 @@ class SyncInput(InputModel):
 
 
 @router.get("/status")
-def status() -> dict:
+def status(db: DB) -> dict:
     if not settings.gmail_enabled:
         return {"enabled": False, "connected": False, "scope": SCOPE}
     storage = GmailStorage()
     value = storage.load()
+    source = db.get(SyncSourceState, "gmail")
     return {
         "enabled": True,
-        "connected": bool(value.get("tokens")),
+        "connected": bool(value.get("tokens"))
+        and not (source and source.requires_reauthentication),
         "scope": SCOPE,
         "last_successful_sync": value.get("last_successful_sync"),
         "has_more": bool(value.get("pending_sync")),
@@ -66,10 +71,20 @@ def connect(response: Response) -> dict:
 
 
 @router.post("/oauth/callback")
-def callback(data: CallbackInput, request: Request, response: Response) -> dict:
+def callback(data: CallbackInput, request: Request, response: Response, db: DB) -> dict:
     storage = GmailStorage()
     with storage.lock():
         finish_oauth(storage, data.code, data.state, request.cookies.get(COOKIE, ""))
+        source = db.scalar(
+            select(SyncSourceState).where(SyncSourceState.provider == "gmail").with_for_update()
+        )
+        if source is not None:
+            source.requires_reauthentication = False
+            source.auth_status = "connected" if source.enabled else "disabled"
+            source.last_error_code = source.last_error_message = None
+            source.consecutive_failures = 0
+            source.next_run_at = now() if source.enabled else None
+            db.commit()
     response.delete_cookie(COOKIE, path="/api/gmail")
     return {"connected": True}
 

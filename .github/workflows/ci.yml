@@ -30,7 +30,13 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      - name: Synthetic persistent-browser connector runtime
+        run: python -m playwright install --with-deps chromium
       - run: ruff check . && ruff format --check . && mypy app
+      - name: Native bridge host lint and formatting
+        run: >-
+          ruff check --config pyproject.toml ../scripts/native_bridge_host.py ../scripts/prepare_browser_bridge.py ../scripts/verify_native_bridge.py &&
+          ruff format --check --config pyproject.toml ../scripts/native_bridge_host.py ../scripts/prepare_browser_bridge.py ../scripts/verify_native_bridge.py
       - run: pytest -q
       - name: PostgreSQL integration
         run: pytest -q
@@ -57,6 +63,8 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: Native bridge popup workflow
+        run: node --test ../scripts/tests/browser_bridge_popup.test.cjs ../scripts/tests/browser_sync_background.test.cjs
       - run: npm run build
   infrastructure:
     runs-on: ubuntu-latest
@@ -82,6 +90,10 @@ jobs:
       - run: cp .env.example .env && docker compose up --build --wait
       - name: Health, migration and volume persistence
         run: python scripts/verify_compose.py
+        env:
+          COMPOSE_SMOKE_DISPOSABLE: '1'
+      - name: Native browser bridge into disposable PostgreSQL
+        run: python scripts/verify_native_bridge.py
         env:
           COMPOSE_SMOKE_DISPOSABLE: '1'
       - run: docker compose exec -T backend python -m app.seed

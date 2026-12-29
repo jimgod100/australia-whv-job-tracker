@@ -12,6 +12,7 @@ const allowedRoots = new Set([
   "meta",
   "activity",
   "gmail",
+  "sync",
 ]);
 
 async function proxy(

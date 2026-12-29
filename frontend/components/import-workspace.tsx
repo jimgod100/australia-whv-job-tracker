@@ -162,7 +162,7 @@ export function ImportWorkspace() {
         </section>
       </details>
       <section className="import-actions">
-        {recent.length > 0 && (
+        {(batch || recent.length > 0) && (
           <Field label="Resume a saved batch">
             <select
               value={batch?.id ?? ""}
@@ -173,12 +173,19 @@ export function ImportWorkspace() {
               }
             >
               <option value="">Choose a batch</option>
-              {recent.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {new Date(b.created_at).toLocaleString()} · {b.format} ·{" "}
-                  {b.id.slice(0, 8)}
+              {batch && (
+                <option value={batch.id}>
+                  Current batch · {batch.id.slice(0, 8)}
                 </option>
-              ))}
+              )}
+              {recent
+                .filter((b) => b.id !== batch?.id)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {new Date(b.created_at).toLocaleString()} · {b.format} ·{" "}
+                    {b.id.slice(0, 8)}
+                  </option>
+                ))}
             </select>
           </Field>
         )}

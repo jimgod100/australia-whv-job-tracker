@@ -6,11 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.models import Company, ExternalApplicationEvent, Job
 from app.services.duplicates import canonical_url, normalize, normalize_title
+from app.services.email_identity import BOARD_CONFIRMATION_RULE, identifying_metadata
 
 
 def match_event(db: Session, event: ExternalApplicationEvent) -> None:
     candidates: list[tuple[Job, list[str], bool]] = []
-    metadata = event.raw_metadata
+    metadata, literal_confirmation, identity_conflict = identifying_metadata(event)
     company = normalize(metadata.get("company") or "")
     title = normalize_title(metadata.get("title") or "")
     subject = normalize(event.subject)
@@ -41,13 +42,22 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
             reasons.append("Exact canonical source URL")
             strong = True
         external_id = metadata.get("external_job_id")
+        job_provider = metadata.get("external_job_provider", event.provider)
         if external_id and any(
             source.external_job_id == external_id
-            and source.source.casefold().replace(" ", "_") == event.provider
+            and source.source.casefold().replace(" ", "_") == job_provider
             for source in job.sources
         ):
-            reasons.append("External job ID within the same provider")
-            strong = True
+            if job_provider == event.provider:
+                reasons.append("External job ID within the same provider")
+                strong = True
+            elif (
+                metadata.get("identity_rule") == BOARD_CONFIRMATION_RULE
+                and title
+                and title == job.normalized_title
+            ):
+                reasons.append("Exact advertised job ID and title in a board confirmation")
+                strong = True
         if job.id in thread_jobs:
             reasons.append("Same thread as previously approved evidence")
             strong = True
@@ -71,6 +81,10 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
             reasons.append("Employer email domain matches company website")
             company_match = True
         strong = strong or (company_match and title_match)
+        if literal_confirmation and company_match and title_match:
+            reasons.append("Literal application confirmation identifies company and title")
+        if identity_conflict:
+            strong = False
         if reasons:
             if (
                 event.occurred_at
@@ -99,3 +113,6 @@ def match_event(db: Session, event: ExternalApplicationEvent) -> None:
             else "Insufficient identifying evidence"
         ]
         event.review_status = "needs_match"
+    if identity_conflict:
+        event.review_status = "needs_review"
+        event.match_reasons.append("Conflicting or multiple literal application identities")

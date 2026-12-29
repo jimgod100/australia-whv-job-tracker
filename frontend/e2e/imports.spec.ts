@@ -68,7 +68,10 @@ test("batch review survives reload, imports once and exposes application workflo
   await expect(
     page.getByRole("heading", { name: "2 awaiting review" }),
   ).toBeVisible();
-  const batchId = await page.getByLabel("Resume a saved batch").inputValue();
+  const resume = page.getByLabel("Resume a saved batch");
+  await expect(resume).toBeEnabled();
+  const batchId = await resume.inputValue();
+  expect(batchId).toMatch(/^[a-f0-9-]{36}$/);
   await page.reload();
   await page.getByLabel("Resume a saved batch").selectOption(batchId);
   await expect(

@@ -63,10 +63,18 @@ class EventMetadata(InputModel):
     location: str | None = Field(default=None, max_length=200)
     external_job_id: str | None = Field(default=None, max_length=200)
     platform_status: str | None = Field(default=None, max_length=200)
+    platform_application_id: str | None = Field(default=None, max_length=200)
     application_date: date | None = None
     attachment_filenames: list[str] = Field(default_factory=list, max_length=20)
 
-    @field_validator("company", "title", "location", "external_job_id", "platform_status")
+    @field_validator(
+        "company",
+        "title",
+        "location",
+        "external_job_id",
+        "platform_status",
+        "platform_application_id",
+    )
     @classmethod
     def inert_metadata(cls, value: str | None) -> str | None:
         return plain_text(value) if value else value

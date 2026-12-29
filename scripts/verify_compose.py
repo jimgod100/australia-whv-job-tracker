@@ -7,6 +7,7 @@ recreation and down/up without deleting volumes. Never use a personal database.
 import json
 import os
 import subprocess
+from pathlib import Path
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -28,6 +29,16 @@ def main() -> None:
             "Set COMPOSE_SMOKE_DISPOSABLE=1 only for a disposable test stack"
         )
     assert request("/health")["status"] == "ok"
+    sources = request("/sync/sources")
+    assert len(sources["items"]) == 4 and all(not source["enabled"] for source in sources["items"])
+    assert sources["worker_last_heartbeat"], "The fourth service must report a real heartbeat"
+    browser_runtime("initialize")
+    fixture = Path(__file__).parent / "fixtures" / "worker_shutdown.py"
+    subprocess.run(
+        ["docker", "compose", "exec", "-T", "-e", "COMPOSE_SMOKE_DISPOSABLE=1",
+         "sync-worker", "python", "-"],
+        input=fixture.read_text(encoding="utf-8"), text=True, check=True, timeout=60,
+    )
     with urlopen(os.environ.get("COMPOSE_SMOKE_WEB", "http://localhost:3000") + "/imports", timeout=20) as response:
         assert response.status == 200
     job = request(
@@ -119,6 +130,9 @@ def main() -> None:
         assert request(f"/imports/{batch['id']}")["items"][0]["status"] == "pending"
         assert request("/jobs")["total"] == seeded_total
         assert request("/health")["status"] == "ok"
+        assert request("/sync/sources")["worker_last_heartbeat"]
+        compose("exec", "-T", "sync-worker", "python", "-m", "app.sync_worker", "--healthcheck")
+        browser_runtime("verify")
         compose(
             "exec",
             "-T",
@@ -141,6 +155,12 @@ def main() -> None:
 
 def compose(*args: str) -> None:
     subprocess.run(["docker", "compose", *args], check=True, timeout=240)
+
+
+def browser_runtime(mode: str) -> None:
+    fixture = Path(__file__).parent / "fixtures" / "worker_browser.py"
+    subprocess.run(["docker", "compose", "exec", "-T", "sync-worker", "python", "-", mode],
+                   input=fixture.read_text(encoding="utf-8"), text=True, check=True, timeout=60)
 
 
 if __name__ == "__main__":
